@@ -1,0 +1,129 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'package:arken/core/router/app_routes.dart';
+import 'package:arken/core/widgets/auth_layout.dart';
+import 'package:arken/core/widgets/step_header.dart';
+import 'package:arken/features/auth/presentation/controllers/vault_setup_controller.dart';
+import 'package:arken/features/auth/presentation/widgets/flow_title.dart';
+import 'package:arken/features/auth/presentation/widgets/recovery_key_card.dart';
+import 'package:arken/core/theme/arken_status_colors.dart';
+
+/// Setup step 2: show the recovery key; the vault is only saved once the
+/// user confirms they stored it.
+class RecoveryKitScreen extends ConsumerStatefulWidget {
+  const RecoveryKitScreen({super.key});
+
+  @override
+  ConsumerState<RecoveryKitScreen> createState() => _RecoveryKitScreenState();
+}
+
+class _RecoveryKitScreenState extends ConsumerState<RecoveryKitScreen> {
+  var _confirmed = false;
+  var _busy = false;
+
+  void _back() {
+    ref.read(vaultSetupProvider.notifier).discard();
+    context.go(AppRoutes.createPassword);
+  }
+
+  Future<void> _continue() async {
+    setState(() => _busy = true);
+    try {
+      await ref.read(vaultSetupProvider.notifier).complete();
+      if (mounted) context.go(AppRoutes.setupBiometrics);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not save the vault. Try again.')),
+      );
+    }
+  }
+
+  void _notYetAvailable() {
+    // Not built yet: PDF export/printing needs a decision on how it
+    // squares with "never write plaintext secrets to disk".
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Coming soon — write the key down for now.'),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final setup = ref.watch(vaultSetupProvider);
+    if (setup == null) return const SizedBox.shrink(); // router redirects
+    final theme = Theme.of(context);
+
+    return AuthLayout(
+      footer: FilledButton(
+        onPressed: _confirmed && !_busy ? _continue : null,
+        child: _busy
+            ? const SizedBox.square(
+                dimension: 22,
+                child: CircularProgressIndicator(strokeWidth: 2.5),
+              )
+            : const Text('Continue to set up fingerprint'),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          StepHeader(step: 2, totalSteps: 3, onBack: _busy ? null : _back),
+          const SizedBox(height: 40),
+          const FlowTitle(
+            title: 'Save your Recovery Kit',
+            description:
+                'If you forget your master password, this key is the only '
+                'way back into your vault. Print it or write it down and keep '
+                'it somewhere safe — not on this device.',
+          ),
+          const SizedBox(height: 32),
+          RecoveryKeyCard(
+            displayKey: setup.recoveryKey.toDisplayString(),
+            onSavePdf: _notYetAvailable,
+            onPrint: _notYetAvailable,
+          ),
+          const SizedBox(height: 28),
+          MergeSemantics(
+            child: InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: _busy
+                  ? null
+                  : () => setState(() => _confirmed = !_confirmed),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Checkbox(
+                    value: _confirmed,
+                    onChanged: _busy
+                        ? null
+                        : (v) => setState(() => _confirmed = v ?? false),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 10),
+                      child: Text(
+                        "I've saved my Recovery Kit in a safe place. I "
+                        "understand ARKEN can't recover my vault without it.",
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          color: context.colors.onSurface.withValues(
+                            alpha: 0.9,
+                          ),
+                          height: 1.45,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

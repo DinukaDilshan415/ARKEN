@@ -1,0 +1,12 @@
+# Native launch screen for Android and iOS (Windows/macOS have no native
+# splash; the app shows an in-app one while it opens the vault database).
+# Regenerate: dart run flutter_native_splash:create
+flutter_native_splash:
+  color: "#0B0F14"
+  image: assets/branding/splash_logo.png
+  android_12:
+    color: "#0B0F14"
+    icon_background_color: "#0B0F14"
+    image: assets/branding/splash_logo_android12.png
+  fullscreen: false
+  web: false

@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "com.arkenvault" "\0"
-            VALUE "FileDescription", "arken" "\0"
+            VALUE "CompanyName", "ARKEN" "\0"
+            VALUE "FileDescription", "ARKEN - Personal Digital Vault" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "arken" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 com.arkenvault. All rights reserved." "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 ARKEN. All rights reserved." "\0"
             VALUE "OriginalFilename", "arken.exe" "\0"
-            VALUE "ProductName", "arken" "\0"
+            VALUE "ProductName", "ARKEN" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

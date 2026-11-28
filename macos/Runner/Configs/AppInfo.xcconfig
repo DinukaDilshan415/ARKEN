@@ -5,10 +5,10 @@
 // 'flutter create' template.
 
 // The application's name. By default this is also the title of the Flutter window.
-PRODUCT_NAME = arken
+PRODUCT_NAME = ARKEN
 
 // The application's bundle identifier
 PRODUCT_BUNDLE_IDENTIFIER = com.arkenvault.arken
 
 // The copyright displayed in application information
-PRODUCT_COPYRIGHT = Copyright © 2026 com.arkenvault. All rights reserved.
+PRODUCT_COPYRIGHT = Copyright © 2026 ARKEN. All rights reserved.

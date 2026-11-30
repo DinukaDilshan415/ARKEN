@@ -122,6 +122,7 @@ class _ReadState {
 
   final Sodium _sodium;
   BackupInfo? _info;
+  var _formatVersion = 0;
   var _done = false;
   final _seen = <String, ({int size, String hash})>{};
 
@@ -158,6 +159,12 @@ class _ReadState {
         await _deliver(onRecord, r);
       case RecordType.item:
         _record('item', r);
+        await _deliver(onRecord, r);
+      case RecordType.history:
+        if (_formatVersion < 2) {
+          throw const BackupCorruptException('History in a version 1 backup');
+        }
+        _record('history', r);
         await _deliver(onRecord, r);
       case RecordType.attachmentBegin:
         final j = _json(r);
@@ -243,9 +250,14 @@ class _ReadState {
   BackupInfo _parseInfo(BackupRecord r) {
     final j = _json(r);
     try {
-      if (j['app'] != 'ARKEN' || j['formatVersion'] != BackupFormat.version) {
+      final version = j['formatVersion'];
+      if (j['app'] != 'ARKEN' ||
+          version is! int ||
+          version < BackupFormat.minVersion ||
+          version > BackupFormat.version) {
         throw const BackupCorruptException('Unsupported backup contents');
       }
+      _formatVersion = version;
       return BackupInfo(
         createdAt: DateTime.parse(j['createdAt']! as String),
         platform: j['platform']! as String,

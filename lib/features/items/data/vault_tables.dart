@@ -70,6 +70,62 @@ class AttachmentsTable extends Table {
   BlobColumn get meta => blob()();
   DateTimeColumn get createdAt => dateTime()();
 
+  /// False once the file is no longer part of the item's current version
+  /// (replaced or removed) but a history entry still needs it, or while a
+  /// new file is staged before the save that attaches it.
+  BoolColumn get isCurrent => boolean().withDefault(const Constant(true))();
+
   @override
   Set<Column<Object>> get primaryKey => {id};
+}
+
+/// Previous versions of items (at most `ItemHistory.maxVersions` per item).
+///
+/// [payload] is the full previous `ItemContent` and [changedFields] the
+/// labels that changed, both encrypted with the vault key (history id
+/// bound as associated data). Nothing readable is stored in the clear.
+@DataClassName('ItemHistoryRow')
+@TableIndex(name: 'item_history_item_id', columns: {#itemId})
+class ItemHistoryTable extends Table {
+  @override
+  String get tableName => 'item_history';
+
+  TextColumn get id => text()();
+  TextColumn get itemId =>
+      text().references(ItemsTable, #id, onDelete: KeyAction.cascade)();
+
+  /// 1, 2, 3… per item.
+  IntColumn get versionNumber => integer()();
+
+  /// `EncryptedItem.toBytes()` of the previous `ItemContent.toJson()`.
+  BlobColumn get payload => blob().named('encrypted_payload')();
+
+  /// `EncryptedItem.toBytes()` of `{"v": 1, "fields": [labels]}`.
+  BlobColumn get changedFields => blob()();
+  DateTimeColumn get createdAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+/// The attachments a history entry had. Lets replaced files survive until
+/// no version needs them.
+@DataClassName('HistoryAttachmentRow')
+@TableIndex(
+  name: 'item_history_attachments_attachment_id',
+  columns: {#attachmentId},
+)
+class HistoryAttachmentsTable extends Table {
+  @override
+  String get tableName => 'item_history_attachments';
+
+  TextColumn get historyId =>
+      text().references(ItemHistoryTable, #id, onDelete: KeyAction.cascade)();
+
+  /// Not a foreign key: a restored backup may list the history entry
+  /// before its attachment record. Orphans are swept with the entry.
+  TextColumn get attachmentId => text()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {historyId, attachmentId};
 }

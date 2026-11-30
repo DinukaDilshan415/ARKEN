@@ -22,6 +22,16 @@ class ItemCipher {
   static const itemContext = 'arken/item/v1';
   static const attachmentMetaContext = 'arken/attachment-meta/v1';
 
+  /// Previous item versions (bound to the history entry's id).
+  static const historyContext = 'arken/item-history/v1';
+
+  /// The list of changed field labels stored with a history entry.
+  static const historyChangesContext = 'arken/item-history-changes/v1';
+
+  /// The same cipher for another [context] (same libsodium instance).
+  ItemCipher forContext(String context) =>
+      ItemCipher(_sodium, context: context);
+
   Aead get _aead => _sodium.crypto.aeadXChaCha20Poly1305IETF;
 
   EncryptedItem encrypt({

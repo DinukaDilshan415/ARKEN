@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:sodium/sodium.dart';
 
 import 'package:arken/features/items/domain/attachment.dart';
+import 'package:arken/features/items/domain/item_history.dart';
 import 'package:arken/features/items/domain/item_template.dart';
 import 'package:arken/features/items/domain/vault_item.dart';
 
@@ -20,12 +21,16 @@ class BackupContents {
     required this.attachments,
     required this.createdAt,
     required this.platform,
+    this.history = const [],
   });
 
   final List<ItemTemplate> templates;
 
   /// Including trashed items.
   final List<VaultItem> items;
+
+  /// Previous versions of the items (format 2).
+  final List<ItemVersion> history;
   final List<(Attachment, Future<Uint8List> Function())> attachments;
   final DateTime createdAt;
   final String platform;
@@ -54,7 +59,12 @@ class BackupWriter {
         final headerBytes = header.encode();
         sink.add(headerBytes);
         final messages = _sodium.crypto.secretStream.pushEx(
-          messageStream: _records(contents, headerBytes, onProgress),
+          messageStream: _records(
+            contents,
+            headerBytes,
+            header.version,
+            onProgress,
+          ),
           key: key,
         );
         await for (final m in messages) {
@@ -83,15 +93,23 @@ class BackupWriter {
   Stream<SecretStreamPlainMessage> _records(
     BackupContents c,
     Uint8List headerBytes,
+    int version,
     void Function(double)? onProgress,
   ) async* {
+    if (version < 2 && c.history.isNotEmpty) {
+      throw ArgumentError('Format $version cannot hold item history');
+    }
     final entries = <Map<String, Object?>>[];
     final live = c.items.where((i) => !i.isDeleted).length;
     final attachmentBytes = c.attachments.fold<int>(
       0,
       (sum, a) => sum + a.$1.size,
     );
-    final totalUnits = c.templates.length + c.items.length + attachmentBytes;
+    final totalUnits =
+        c.templates.length +
+        c.items.length +
+        c.history.length +
+        attachmentBytes;
     var doneUnits = 0;
     void progress(int units) {
       doneUnits += units;
@@ -102,13 +120,14 @@ class BackupWriter {
     yield SecretStreamPlainMessage(
       BackupRecord.json(RecordType.info, {
         'app': 'ARKEN',
-        'formatVersion': BackupFormat.version,
+        'formatVersion': version,
         'createdAt': c.createdAt.toUtc().toIso8601String(),
         'platform': c.platform,
         'items': live,
         'trashedItems': c.items.length - live,
         'attachments': c.attachments.length,
         'attachmentBytes': attachmentBytes,
+        if (version >= 2) 'history': c.history.length,
       }).encode(),
       additionalData: headerBytes,
     );
@@ -126,6 +145,17 @@ class BackupWriter {
     for (final i in c.items) {
       final record = BackupRecord.json(RecordType.item, BackupCodec.item(i));
       entries.add(_entry('item', i.id, record.payload));
+      yield SecretStreamPlainMessage(record.encode());
+      record.payload.fillRange(0, record.payload.length, 0);
+      progress(1);
+    }
+
+    for (final v in c.history) {
+      final record = BackupRecord.json(
+        RecordType.history,
+        BackupCodec.history(v),
+      );
+      entries.add(_entry('history', v.id, record.payload));
       yield SecretStreamPlainMessage(record.encode());
       record.payload.fillRange(0, record.payload.length, 0);
       progress(1);

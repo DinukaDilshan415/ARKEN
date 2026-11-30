@@ -32,6 +32,9 @@ abstract final class AppRoutes {
       : '$path?in=${Uri.encodeQueryComponent(category)}';
   static String attachment(String itemId, String attachmentId) =>
       '/items/$itemId/attachments/$attachmentId';
+  static String itemHistory(String itemId) => '/items/$itemId/history';
+  static String itemVersion(String itemId, String versionId) =>
+      '/items/$itemId/history/$versionId';
   static String addItem({String? templateId}) => templateId == null
       ? addItemPath
       : '$addItemPath?template=${Uri.encodeQueryComponent(templateId)}';

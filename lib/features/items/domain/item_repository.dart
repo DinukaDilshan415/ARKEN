@@ -1,3 +1,4 @@
+import 'item_history.dart';
 import 'item_template.dart';
 import 'vault_item.dart';
 
@@ -60,9 +61,42 @@ abstract interface class ItemRepository {
     required ItemContent content,
   });
 
-  /// Saves [content] over [item]. Throws [StaleItemException] if the stored
-  /// revision differs from `item.revision`.
+  /// Saves [content] over [item]. Same as [updateItem] without attachment
+  /// changes.
   Future<VaultItem> update(VaultItem item, ItemContent content);
+
+  /// Saves [content] over [item] and changes which attachments belong to
+  /// the current version, in one transaction:
+  /// read current → store it as a history entry → update the item → keep
+  /// only the newest [ItemHistory.maxVersions] entries.
+  ///
+  /// [addAttachmentIds] are staged attachments (see
+  /// `AttachmentRepository.add(current: false)`) that become current;
+  /// [removeAttachmentIds] stop being current (their files are kept while a
+  /// history entry still needs them).
+  ///
+  /// Nothing is recorded when neither the content (favourite aside) nor the
+  /// attachments change. Throws [StaleItemException] if the stored revision
+  /// differs from `item.revision`.
+  Future<VaultItem> updateItem(
+    VaultItem item,
+    ItemContent content, {
+    Iterable<String> addAttachmentIds = const [],
+    Iterable<String> removeAttachmentIds = const [],
+  });
+
+  /// Previous versions of [itemId], newest first.
+  Future<List<ItemVersion>> history(String itemId);
+
+  /// Makes [versionId] the current version of [item]. The current version
+  /// is stored in history first, so a restore can itself be undone.
+  Future<VaultItem> restoreVersion(VaultItem item, String versionId);
+
+  /// Deletes one history entry (and files only it needed).
+  Future<void> deleteVersion(String versionId);
+
+  /// Deletes every history entry of [itemId].
+  Future<void> clearHistory(String itemId);
 
   /// Moves the item to the trash (soft delete).
   Future<VaultItem> delete(String id);

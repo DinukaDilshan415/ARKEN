@@ -412,9 +412,17 @@ void main() {
         format(),
       );
       expect(
-        () => BackupHeader.decode(Uint8List.fromList(good)..[8] = 2),
+        () => BackupHeader.decode(
+          Uint8List.fromList(good)..[8] = BackupFormat.version + 1,
+        ),
         format(),
       );
+      expect(
+        () => BackupHeader.decode(Uint8List.fromList(good)..[8] = 0),
+        format(),
+      );
+      // Older supported versions still decode.
+      expect(BackupHeader.decode(Uint8List.fromList(good)..[8] = 1).version, 1);
       expect(
         () => BackupHeader.decode(Uint8List.fromList(good)..[9] = 7),
         format(),

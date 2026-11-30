@@ -19,6 +19,8 @@ class DetailHero extends StatelessWidget {
     required this.embedded,
     required this.onFavourite,
     required this.onEdit,
+    this.historyCount = 0,
+    this.onClearHistory,
     this.copyLabel,
     this.onCopy,
   });
@@ -28,6 +30,10 @@ class DetailHero extends StatelessWidget {
   final bool embedded;
   final VoidCallback onFavourite;
   final VoidCallback onEdit;
+
+  /// Previous versions; "Clear history" in the menu is enabled when > 0.
+  final int historyCount;
+  final VoidCallback? onClearHistory;
 
   /// "Copy password"; hidden when the item has no secret to copy.
   final String? copyLabel;
@@ -66,7 +72,7 @@ class DetailHero extends StatelessWidget {
             onPressed: () => goBack(context),
           ),
           const Spacer(),
-          _star(context),
+          ..._topActions(context),
         ],
       ),
       const SizedBox(height: 18),
@@ -100,7 +106,7 @@ class DetailHero extends StatelessWidget {
               const SizedBox(height: 16),
               Row(
                 children: [
-                  _star(context),
+                  ..._topActions(context),
                   const SizedBox(width: 10),
                   if (copyLabel != null)
                     Expanded(child: _copyButton(context))
@@ -118,7 +124,7 @@ class DetailHero extends StatelessWidget {
     children: [
       Expanded(child: _identity(context)),
       const SizedBox(width: 12),
-      _star(context),
+      ..._topActions(context),
       if (copyLabel != null) ...[
         const SizedBox(width: 10),
         _copyButton(context),
@@ -176,6 +182,15 @@ class DetailHero extends StatelessWidget {
     );
   }
 
+  /// Star, plus the "more" menu (Clear history).
+  List<Widget> _topActions(BuildContext context) => [
+    _star(context),
+    if (onClearHistory != null) ...[
+      const SizedBox(width: 8),
+      _MoreMenu(historyCount: historyCount, onClearHistory: onClearHistory!),
+    ],
+  ];
+
   Widget _star(BuildContext context) {
     final fav = item.content.favorite;
     return _HeroIconButton(
@@ -226,5 +241,40 @@ class _HeroIconButton extends StatelessWidget {
       ),
     ),
     icon: Icon(icon, color: color),
+  );
+}
+
+class _MoreMenu extends StatelessWidget {
+  const _MoreMenu({required this.historyCount, required this.onClearHistory});
+
+  final int historyCount;
+  final VoidCallback onClearHistory;
+
+  @override
+  Widget build(BuildContext context) => PopupMenuButton<String>(
+    tooltip: 'More',
+    style: IconButton.styleFrom(
+      backgroundColor: context.brand.heroTile,
+      foregroundColor: context.brand.onHero,
+      fixedSize: const Size.square(52),
+      shape: RoundedRectangleBorder(
+        borderRadius: context.shapes.iconButton(52),
+      ),
+    ),
+    icon: Icon(Icons.more_vert_rounded, color: context.brand.onHero),
+    onSelected: (value) {
+      if (value == 'clear-history') onClearHistory();
+    },
+    itemBuilder: (context) => [
+      PopupMenuItem(
+        value: 'clear-history',
+        enabled: historyCount > 0,
+        child: const ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: Icon(Icons.delete_sweep_outlined),
+          title: Text('Clear history'),
+        ),
+      ),
+    ],
   );
 }

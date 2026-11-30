@@ -1052,6 +1052,21 @@ class $AttachmentsTableTable extends AttachmentsTable
     type: DriftSqlType.dateTime,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _isCurrentMeta = const VerificationMeta(
+    'isCurrent',
+  );
+  @override
+  late final GeneratedColumn<bool> isCurrent = GeneratedColumn<bool>(
+    'is_current',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_current" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -1059,6 +1074,7 @@ class $AttachmentsTableTable extends AttachmentsTable
     wrappedKey,
     meta,
     createdAt,
+    isCurrent,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1109,6 +1125,12 @@ class $AttachmentsTableTable extends AttachmentsTable
     } else if (isInserting) {
       context.missing(_createdAtMeta);
     }
+    if (data.containsKey('is_current')) {
+      context.handle(
+        _isCurrentMeta,
+        isCurrent.isAcceptableOrUnknown(data['is_current']!, _isCurrentMeta),
+      );
+    }
     return context;
   }
 
@@ -1138,6 +1160,10 @@ class $AttachmentsTableTable extends AttachmentsTable
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
       )!,
+      isCurrent: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_current'],
+      )!,
     );
   }
 
@@ -1157,12 +1183,18 @@ class AttachmentRow extends DataClass implements Insertable<AttachmentRow> {
   /// `EncryptedItem.toBytes()` of `{name, mimeType, size}`.
   final Uint8List meta;
   final DateTime createdAt;
+
+  /// False once the file is no longer part of the item's current version
+  /// (replaced or removed) but a history entry still needs it, or while a
+  /// new file is staged before the save that attaches it.
+  final bool isCurrent;
   const AttachmentRow({
     required this.id,
     required this.itemId,
     required this.wrappedKey,
     required this.meta,
     required this.createdAt,
+    required this.isCurrent,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1172,6 +1204,7 @@ class AttachmentRow extends DataClass implements Insertable<AttachmentRow> {
     map['wrapped_key'] = Variable<Uint8List>(wrappedKey);
     map['meta'] = Variable<Uint8List>(meta);
     map['created_at'] = Variable<DateTime>(createdAt);
+    map['is_current'] = Variable<bool>(isCurrent);
     return map;
   }
 
@@ -1182,6 +1215,7 @@ class AttachmentRow extends DataClass implements Insertable<AttachmentRow> {
       wrappedKey: Value(wrappedKey),
       meta: Value(meta),
       createdAt: Value(createdAt),
+      isCurrent: Value(isCurrent),
     );
   }
 
@@ -1196,6 +1230,7 @@ class AttachmentRow extends DataClass implements Insertable<AttachmentRow> {
       wrappedKey: serializer.fromJson<Uint8List>(json['wrappedKey']),
       meta: serializer.fromJson<Uint8List>(json['meta']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      isCurrent: serializer.fromJson<bool>(json['isCurrent']),
     );
   }
   @override
@@ -1207,6 +1242,7 @@ class AttachmentRow extends DataClass implements Insertable<AttachmentRow> {
       'wrappedKey': serializer.toJson<Uint8List>(wrappedKey),
       'meta': serializer.toJson<Uint8List>(meta),
       'createdAt': serializer.toJson<DateTime>(createdAt),
+      'isCurrent': serializer.toJson<bool>(isCurrent),
     };
   }
 
@@ -1216,12 +1252,14 @@ class AttachmentRow extends DataClass implements Insertable<AttachmentRow> {
     Uint8List? wrappedKey,
     Uint8List? meta,
     DateTime? createdAt,
+    bool? isCurrent,
   }) => AttachmentRow(
     id: id ?? this.id,
     itemId: itemId ?? this.itemId,
     wrappedKey: wrappedKey ?? this.wrappedKey,
     meta: meta ?? this.meta,
     createdAt: createdAt ?? this.createdAt,
+    isCurrent: isCurrent ?? this.isCurrent,
   );
   AttachmentRow copyWithCompanion(AttachmentsTableCompanion data) {
     return AttachmentRow(
@@ -1232,6 +1270,7 @@ class AttachmentRow extends DataClass implements Insertable<AttachmentRow> {
           : this.wrappedKey,
       meta: data.meta.present ? data.meta.value : this.meta,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      isCurrent: data.isCurrent.present ? data.isCurrent.value : this.isCurrent,
     );
   }
 
@@ -1242,7 +1281,8 @@ class AttachmentRow extends DataClass implements Insertable<AttachmentRow> {
           ..write('itemId: $itemId, ')
           ..write('wrappedKey: $wrappedKey, ')
           ..write('meta: $meta, ')
-          ..write('createdAt: $createdAt')
+          ..write('createdAt: $createdAt, ')
+          ..write('isCurrent: $isCurrent')
           ..write(')'))
         .toString();
   }
@@ -1254,6 +1294,7 @@ class AttachmentRow extends DataClass implements Insertable<AttachmentRow> {
     $driftBlobEquality.hash(wrappedKey),
     $driftBlobEquality.hash(meta),
     createdAt,
+    isCurrent,
   );
   @override
   bool operator ==(Object other) =>
@@ -1263,7 +1304,8 @@ class AttachmentRow extends DataClass implements Insertable<AttachmentRow> {
           other.itemId == this.itemId &&
           $driftBlobEquality.equals(other.wrappedKey, this.wrappedKey) &&
           $driftBlobEquality.equals(other.meta, this.meta) &&
-          other.createdAt == this.createdAt);
+          other.createdAt == this.createdAt &&
+          other.isCurrent == this.isCurrent);
 }
 
 class AttachmentsTableCompanion extends UpdateCompanion<AttachmentRow> {
@@ -1272,6 +1314,7 @@ class AttachmentsTableCompanion extends UpdateCompanion<AttachmentRow> {
   final Value<Uint8List> wrappedKey;
   final Value<Uint8List> meta;
   final Value<DateTime> createdAt;
+  final Value<bool> isCurrent;
   final Value<int> rowid;
   const AttachmentsTableCompanion({
     this.id = const Value.absent(),
@@ -1279,6 +1322,7 @@ class AttachmentsTableCompanion extends UpdateCompanion<AttachmentRow> {
     this.wrappedKey = const Value.absent(),
     this.meta = const Value.absent(),
     this.createdAt = const Value.absent(),
+    this.isCurrent = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   AttachmentsTableCompanion.insert({
@@ -1287,6 +1331,7 @@ class AttachmentsTableCompanion extends UpdateCompanion<AttachmentRow> {
     required Uint8List wrappedKey,
     required Uint8List meta,
     required DateTime createdAt,
+    this.isCurrent = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        itemId = Value(itemId),
@@ -1299,6 +1344,7 @@ class AttachmentsTableCompanion extends UpdateCompanion<AttachmentRow> {
     Expression<Uint8List>? wrappedKey,
     Expression<Uint8List>? meta,
     Expression<DateTime>? createdAt,
+    Expression<bool>? isCurrent,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1307,6 +1353,7 @@ class AttachmentsTableCompanion extends UpdateCompanion<AttachmentRow> {
       if (wrappedKey != null) 'wrapped_key': wrappedKey,
       if (meta != null) 'meta': meta,
       if (createdAt != null) 'created_at': createdAt,
+      if (isCurrent != null) 'is_current': isCurrent,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1317,6 +1364,7 @@ class AttachmentsTableCompanion extends UpdateCompanion<AttachmentRow> {
     Value<Uint8List>? wrappedKey,
     Value<Uint8List>? meta,
     Value<DateTime>? createdAt,
+    Value<bool>? isCurrent,
     Value<int>? rowid,
   }) {
     return AttachmentsTableCompanion(
@@ -1325,6 +1373,7 @@ class AttachmentsTableCompanion extends UpdateCompanion<AttachmentRow> {
       wrappedKey: wrappedKey ?? this.wrappedKey,
       meta: meta ?? this.meta,
       createdAt: createdAt ?? this.createdAt,
+      isCurrent: isCurrent ?? this.isCurrent,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1347,6 +1396,9 @@ class AttachmentsTableCompanion extends UpdateCompanion<AttachmentRow> {
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
+    if (isCurrent.present) {
+      map['is_current'] = Variable<bool>(isCurrent.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1361,6 +1413,677 @@ class AttachmentsTableCompanion extends UpdateCompanion<AttachmentRow> {
           ..write('wrappedKey: $wrappedKey, ')
           ..write('meta: $meta, ')
           ..write('createdAt: $createdAt, ')
+          ..write('isCurrent: $isCurrent, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $ItemHistoryTableTable extends ItemHistoryTable
+    with TableInfo<$ItemHistoryTableTable, ItemHistoryRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ItemHistoryTableTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _itemIdMeta = const VerificationMeta('itemId');
+  @override
+  late final GeneratedColumn<String> itemId = GeneratedColumn<String>(
+    'item_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES items (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _versionNumberMeta = const VerificationMeta(
+    'versionNumber',
+  );
+  @override
+  late final GeneratedColumn<int> versionNumber = GeneratedColumn<int>(
+    'version_number',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _payloadMeta = const VerificationMeta(
+    'payload',
+  );
+  @override
+  late final GeneratedColumn<Uint8List> payload = GeneratedColumn<Uint8List>(
+    'encrypted_payload',
+    aliasedName,
+    false,
+    type: DriftSqlType.blob,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _changedFieldsMeta = const VerificationMeta(
+    'changedFields',
+  );
+  @override
+  late final GeneratedColumn<Uint8List> changedFields =
+      GeneratedColumn<Uint8List>(
+        'changed_fields',
+        aliasedName,
+        false,
+        type: DriftSqlType.blob,
+        requiredDuringInsert: true,
+      );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    itemId,
+    versionNumber,
+    payload,
+    changedFields,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'item_history';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ItemHistoryRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('item_id')) {
+      context.handle(
+        _itemIdMeta,
+        itemId.isAcceptableOrUnknown(data['item_id']!, _itemIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_itemIdMeta);
+    }
+    if (data.containsKey('version_number')) {
+      context.handle(
+        _versionNumberMeta,
+        versionNumber.isAcceptableOrUnknown(
+          data['version_number']!,
+          _versionNumberMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_versionNumberMeta);
+    }
+    if (data.containsKey('encrypted_payload')) {
+      context.handle(
+        _payloadMeta,
+        payload.isAcceptableOrUnknown(data['encrypted_payload']!, _payloadMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_payloadMeta);
+    }
+    if (data.containsKey('changed_fields')) {
+      context.handle(
+        _changedFieldsMeta,
+        changedFields.isAcceptableOrUnknown(
+          data['changed_fields']!,
+          _changedFieldsMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_changedFieldsMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ItemHistoryRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ItemHistoryRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      itemId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}item_id'],
+      )!,
+      versionNumber: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}version_number'],
+      )!,
+      payload: attachedDatabase.typeMapping.read(
+        DriftSqlType.blob,
+        data['${effectivePrefix}encrypted_payload'],
+      )!,
+      changedFields: attachedDatabase.typeMapping.read(
+        DriftSqlType.blob,
+        data['${effectivePrefix}changed_fields'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $ItemHistoryTableTable createAlias(String alias) {
+    return $ItemHistoryTableTable(attachedDatabase, alias);
+  }
+}
+
+class ItemHistoryRow extends DataClass implements Insertable<ItemHistoryRow> {
+  final String id;
+  final String itemId;
+
+  /// 1, 2, 3… per item.
+  final int versionNumber;
+
+  /// `EncryptedItem.toBytes()` of the previous `ItemContent.toJson()`.
+  final Uint8List payload;
+
+  /// `EncryptedItem.toBytes()` of `{"v": 1, "fields": [labels]}`.
+  final Uint8List changedFields;
+  final DateTime createdAt;
+  const ItemHistoryRow({
+    required this.id,
+    required this.itemId,
+    required this.versionNumber,
+    required this.payload,
+    required this.changedFields,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['item_id'] = Variable<String>(itemId);
+    map['version_number'] = Variable<int>(versionNumber);
+    map['encrypted_payload'] = Variable<Uint8List>(payload);
+    map['changed_fields'] = Variable<Uint8List>(changedFields);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  ItemHistoryTableCompanion toCompanion(bool nullToAbsent) {
+    return ItemHistoryTableCompanion(
+      id: Value(id),
+      itemId: Value(itemId),
+      versionNumber: Value(versionNumber),
+      payload: Value(payload),
+      changedFields: Value(changedFields),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory ItemHistoryRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ItemHistoryRow(
+      id: serializer.fromJson<String>(json['id']),
+      itemId: serializer.fromJson<String>(json['itemId']),
+      versionNumber: serializer.fromJson<int>(json['versionNumber']),
+      payload: serializer.fromJson<Uint8List>(json['payload']),
+      changedFields: serializer.fromJson<Uint8List>(json['changedFields']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'itemId': serializer.toJson<String>(itemId),
+      'versionNumber': serializer.toJson<int>(versionNumber),
+      'payload': serializer.toJson<Uint8List>(payload),
+      'changedFields': serializer.toJson<Uint8List>(changedFields),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  ItemHistoryRow copyWith({
+    String? id,
+    String? itemId,
+    int? versionNumber,
+    Uint8List? payload,
+    Uint8List? changedFields,
+    DateTime? createdAt,
+  }) => ItemHistoryRow(
+    id: id ?? this.id,
+    itemId: itemId ?? this.itemId,
+    versionNumber: versionNumber ?? this.versionNumber,
+    payload: payload ?? this.payload,
+    changedFields: changedFields ?? this.changedFields,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  ItemHistoryRow copyWithCompanion(ItemHistoryTableCompanion data) {
+    return ItemHistoryRow(
+      id: data.id.present ? data.id.value : this.id,
+      itemId: data.itemId.present ? data.itemId.value : this.itemId,
+      versionNumber: data.versionNumber.present
+          ? data.versionNumber.value
+          : this.versionNumber,
+      payload: data.payload.present ? data.payload.value : this.payload,
+      changedFields: data.changedFields.present
+          ? data.changedFields.value
+          : this.changedFields,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ItemHistoryRow(')
+          ..write('id: $id, ')
+          ..write('itemId: $itemId, ')
+          ..write('versionNumber: $versionNumber, ')
+          ..write('payload: $payload, ')
+          ..write('changedFields: $changedFields, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    itemId,
+    versionNumber,
+    $driftBlobEquality.hash(payload),
+    $driftBlobEquality.hash(changedFields),
+    createdAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ItemHistoryRow &&
+          other.id == this.id &&
+          other.itemId == this.itemId &&
+          other.versionNumber == this.versionNumber &&
+          $driftBlobEquality.equals(other.payload, this.payload) &&
+          $driftBlobEquality.equals(other.changedFields, this.changedFields) &&
+          other.createdAt == this.createdAt);
+}
+
+class ItemHistoryTableCompanion extends UpdateCompanion<ItemHistoryRow> {
+  final Value<String> id;
+  final Value<String> itemId;
+  final Value<int> versionNumber;
+  final Value<Uint8List> payload;
+  final Value<Uint8List> changedFields;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const ItemHistoryTableCompanion({
+    this.id = const Value.absent(),
+    this.itemId = const Value.absent(),
+    this.versionNumber = const Value.absent(),
+    this.payload = const Value.absent(),
+    this.changedFields = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ItemHistoryTableCompanion.insert({
+    required String id,
+    required String itemId,
+    required int versionNumber,
+    required Uint8List payload,
+    required Uint8List changedFields,
+    required DateTime createdAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       itemId = Value(itemId),
+       versionNumber = Value(versionNumber),
+       payload = Value(payload),
+       changedFields = Value(changedFields),
+       createdAt = Value(createdAt);
+  static Insertable<ItemHistoryRow> custom({
+    Expression<String>? id,
+    Expression<String>? itemId,
+    Expression<int>? versionNumber,
+    Expression<Uint8List>? payload,
+    Expression<Uint8List>? changedFields,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (itemId != null) 'item_id': itemId,
+      if (versionNumber != null) 'version_number': versionNumber,
+      if (payload != null) 'encrypted_payload': payload,
+      if (changedFields != null) 'changed_fields': changedFields,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ItemHistoryTableCompanion copyWith({
+    Value<String>? id,
+    Value<String>? itemId,
+    Value<int>? versionNumber,
+    Value<Uint8List>? payload,
+    Value<Uint8List>? changedFields,
+    Value<DateTime>? createdAt,
+    Value<int>? rowid,
+  }) {
+    return ItemHistoryTableCompanion(
+      id: id ?? this.id,
+      itemId: itemId ?? this.itemId,
+      versionNumber: versionNumber ?? this.versionNumber,
+      payload: payload ?? this.payload,
+      changedFields: changedFields ?? this.changedFields,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (itemId.present) {
+      map['item_id'] = Variable<String>(itemId.value);
+    }
+    if (versionNumber.present) {
+      map['version_number'] = Variable<int>(versionNumber.value);
+    }
+    if (payload.present) {
+      map['encrypted_payload'] = Variable<Uint8List>(payload.value);
+    }
+    if (changedFields.present) {
+      map['changed_fields'] = Variable<Uint8List>(changedFields.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ItemHistoryTableCompanion(')
+          ..write('id: $id, ')
+          ..write('itemId: $itemId, ')
+          ..write('versionNumber: $versionNumber, ')
+          ..write('payload: $payload, ')
+          ..write('changedFields: $changedFields, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $HistoryAttachmentsTableTable extends HistoryAttachmentsTable
+    with TableInfo<$HistoryAttachmentsTableTable, HistoryAttachmentRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $HistoryAttachmentsTableTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _historyIdMeta = const VerificationMeta(
+    'historyId',
+  );
+  @override
+  late final GeneratedColumn<String> historyId = GeneratedColumn<String>(
+    'history_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES item_history (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _attachmentIdMeta = const VerificationMeta(
+    'attachmentId',
+  );
+  @override
+  late final GeneratedColumn<String> attachmentId = GeneratedColumn<String>(
+    'attachment_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [historyId, attachmentId];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'item_history_attachments';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<HistoryAttachmentRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('history_id')) {
+      context.handle(
+        _historyIdMeta,
+        historyId.isAcceptableOrUnknown(data['history_id']!, _historyIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_historyIdMeta);
+    }
+    if (data.containsKey('attachment_id')) {
+      context.handle(
+        _attachmentIdMeta,
+        attachmentId.isAcceptableOrUnknown(
+          data['attachment_id']!,
+          _attachmentIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_attachmentIdMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {historyId, attachmentId};
+  @override
+  HistoryAttachmentRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return HistoryAttachmentRow(
+      historyId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}history_id'],
+      )!,
+      attachmentId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}attachment_id'],
+      )!,
+    );
+  }
+
+  @override
+  $HistoryAttachmentsTableTable createAlias(String alias) {
+    return $HistoryAttachmentsTableTable(attachedDatabase, alias);
+  }
+}
+
+class HistoryAttachmentRow extends DataClass
+    implements Insertable<HistoryAttachmentRow> {
+  final String historyId;
+
+  /// Not a foreign key: a restored backup may list the history entry
+  /// before its attachment record. Orphans are swept with the entry.
+  final String attachmentId;
+  const HistoryAttachmentRow({
+    required this.historyId,
+    required this.attachmentId,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['history_id'] = Variable<String>(historyId);
+    map['attachment_id'] = Variable<String>(attachmentId);
+    return map;
+  }
+
+  HistoryAttachmentsTableCompanion toCompanion(bool nullToAbsent) {
+    return HistoryAttachmentsTableCompanion(
+      historyId: Value(historyId),
+      attachmentId: Value(attachmentId),
+    );
+  }
+
+  factory HistoryAttachmentRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return HistoryAttachmentRow(
+      historyId: serializer.fromJson<String>(json['historyId']),
+      attachmentId: serializer.fromJson<String>(json['attachmentId']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'historyId': serializer.toJson<String>(historyId),
+      'attachmentId': serializer.toJson<String>(attachmentId),
+    };
+  }
+
+  HistoryAttachmentRow copyWith({String? historyId, String? attachmentId}) =>
+      HistoryAttachmentRow(
+        historyId: historyId ?? this.historyId,
+        attachmentId: attachmentId ?? this.attachmentId,
+      );
+  HistoryAttachmentRow copyWithCompanion(
+    HistoryAttachmentsTableCompanion data,
+  ) {
+    return HistoryAttachmentRow(
+      historyId: data.historyId.present ? data.historyId.value : this.historyId,
+      attachmentId: data.attachmentId.present
+          ? data.attachmentId.value
+          : this.attachmentId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HistoryAttachmentRow(')
+          ..write('historyId: $historyId, ')
+          ..write('attachmentId: $attachmentId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(historyId, attachmentId);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is HistoryAttachmentRow &&
+          other.historyId == this.historyId &&
+          other.attachmentId == this.attachmentId);
+}
+
+class HistoryAttachmentsTableCompanion
+    extends UpdateCompanion<HistoryAttachmentRow> {
+  final Value<String> historyId;
+  final Value<String> attachmentId;
+  final Value<int> rowid;
+  const HistoryAttachmentsTableCompanion({
+    this.historyId = const Value.absent(),
+    this.attachmentId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  HistoryAttachmentsTableCompanion.insert({
+    required String historyId,
+    required String attachmentId,
+    this.rowid = const Value.absent(),
+  }) : historyId = Value(historyId),
+       attachmentId = Value(attachmentId);
+  static Insertable<HistoryAttachmentRow> custom({
+    Expression<String>? historyId,
+    Expression<String>? attachmentId,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (historyId != null) 'history_id': historyId,
+      if (attachmentId != null) 'attachment_id': attachmentId,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  HistoryAttachmentsTableCompanion copyWith({
+    Value<String>? historyId,
+    Value<String>? attachmentId,
+    Value<int>? rowid,
+  }) {
+    return HistoryAttachmentsTableCompanion(
+      historyId: historyId ?? this.historyId,
+      attachmentId: attachmentId ?? this.attachmentId,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (historyId.present) {
+      map['history_id'] = Variable<String>(historyId.value);
+    }
+    if (attachmentId.present) {
+      map['attachment_id'] = Variable<String>(attachmentId.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HistoryAttachmentsTableCompanion(')
+          ..write('historyId: $historyId, ')
+          ..write('attachmentId: $attachmentId, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -1375,6 +2098,11 @@ abstract class _$VaultDatabase extends GeneratedDatabase {
   late final $AttachmentsTableTable attachmentsTable = $AttachmentsTableTable(
     this,
   );
+  late final $ItemHistoryTableTable itemHistoryTable = $ItemHistoryTableTable(
+    this,
+  );
+  late final $HistoryAttachmentsTableTable historyAttachmentsTable =
+      $HistoryAttachmentsTableTable(this);
   late final Index itemsTemplateId = Index(
     'items_template_id',
     'CREATE INDEX items_template_id ON items (template_id)',
@@ -1382,6 +2110,14 @@ abstract class _$VaultDatabase extends GeneratedDatabase {
   late final Index attachmentsItemId = Index(
     'attachments_item_id',
     'CREATE INDEX attachments_item_id ON attachments (item_id)',
+  );
+  late final Index itemHistoryItemId = Index(
+    'item_history_item_id',
+    'CREATE INDEX item_history_item_id ON item_history (item_id)',
+  );
+  late final Index itemHistoryAttachmentsAttachmentId = Index(
+    'item_history_attachments_attachment_id',
+    'CREATE INDEX item_history_attachments_attachment_id ON item_history_attachments (attachment_id)',
   );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
@@ -1391,8 +2127,12 @@ abstract class _$VaultDatabase extends GeneratedDatabase {
     templatesTable,
     itemsTable,
     attachmentsTable,
+    itemHistoryTable,
+    historyAttachmentsTable,
     itemsTemplateId,
     attachmentsItemId,
+    itemHistoryItemId,
+    itemHistoryAttachmentsAttachmentId,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -1402,6 +2142,22 @@ abstract class _$VaultDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('attachments', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'items',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('item_history', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'item_history',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [
+        TableUpdate('item_history_attachments', kind: UpdateKind.delete),
+      ],
     ),
   ]);
   @override
@@ -1838,6 +2594,27 @@ final class $$ItemsTableTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<$ItemHistoryTableTable, List<ItemHistoryRow>>
+  _itemHistoryTableRefsTable(_$VaultDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.itemHistoryTable,
+        aliasName: 'items__id__item_history__item_id',
+      );
+
+  $$ItemHistoryTableTableProcessedTableManager get itemHistoryTableRefs {
+    final manager = $$ItemHistoryTableTableTableManager(
+      $_db,
+      $_db.itemHistoryTable,
+    ).filter((f) => f.itemId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _itemHistoryTableRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$ItemsTableTableFilterComposer
@@ -1918,6 +2695,31 @@ class $$ItemsTableTableFilterComposer
           }) => $$AttachmentsTableTableFilterComposer(
             $db: $db,
             $table: $db.attachmentsTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> itemHistoryTableRefs(
+    Expression<bool> Function($$ItemHistoryTableTableFilterComposer f) f,
+  ) {
+    final $$ItemHistoryTableTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.itemHistoryTable,
+      getReferencedColumn: (t) => t.itemId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ItemHistoryTableTableFilterComposer(
+            $db: $db,
+            $table: $db.itemHistoryTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -2065,6 +2867,31 @@ class $$ItemsTableTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> itemHistoryTableRefs<T extends Object>(
+    Expression<T> Function($$ItemHistoryTableTableAnnotationComposer a) f,
+  ) {
+    final $$ItemHistoryTableTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.itemHistoryTable,
+      getReferencedColumn: (t) => t.itemId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ItemHistoryTableTableAnnotationComposer(
+            $db: $db,
+            $table: $db.itemHistoryTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$ItemsTableTableTableManager
@@ -2080,7 +2907,11 @@ class $$ItemsTableTableTableManager
           $$ItemsTableTableUpdateCompanionBuilder,
           (ItemRow, $$ItemsTableTableReferences),
           ItemRow,
-          PrefetchHooks Function({bool templateId, bool attachmentsTableRefs})
+          PrefetchHooks Function({
+            bool templateId,
+            bool attachmentsTableRefs,
+            bool itemHistoryTableRefs,
+          })
         > {
   $$ItemsTableTableTableManager(_$VaultDatabase db, $ItemsTableTable table)
     : super(
@@ -2142,11 +2973,16 @@ class $$ItemsTableTableTableManager
               )
               .toList(),
           prefetchHooksCallback:
-              ({templateId = false, attachmentsTableRefs = false}) {
+              ({
+                templateId = false,
+                attachmentsTableRefs = false,
+                itemHistoryTableRefs = false,
+              }) {
                 return PrefetchHooks(
                   db: db,
                   explicitlyWatchedTables: [
                     if (attachmentsTableRefs) db.attachmentsTable,
+                    if (itemHistoryTableRefs) db.itemHistoryTable,
                   ],
                   addJoins:
                       <
@@ -2200,6 +3036,26 @@ class $$ItemsTableTableTableManager
                           referencedColumn: 'item_id',
                           typedResults: items,
                         ),
+                      if (itemHistoryTableRefs)
+                        await $_getPrefetchedDataByColumns<
+                          ItemRow,
+                          $ItemsTableTable,
+                          ItemHistoryRow,
+                          $ItemHistoryTableTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$ItemsTableTableReferences
+                              ._itemHistoryTableRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$ItemsTableTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).itemHistoryTableRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'item_id',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -2220,7 +3076,11 @@ typedef $$ItemsTableTableProcessedTableManager =
       $$ItemsTableTableUpdateCompanionBuilder,
       (ItemRow, $$ItemsTableTableReferences),
       ItemRow,
-      PrefetchHooks Function({bool templateId, bool attachmentsTableRefs})
+      PrefetchHooks Function({
+        bool templateId,
+        bool attachmentsTableRefs,
+        bool itemHistoryTableRefs,
+      })
     >;
 typedef $$AttachmentsTableTableCreateCompanionBuilder =
     AttachmentsTableCompanion Function({
@@ -2229,6 +3089,7 @@ typedef $$AttachmentsTableTableCreateCompanionBuilder =
       required Uint8List wrappedKey,
       required Uint8List meta,
       required DateTime createdAt,
+      Value<bool> isCurrent,
       Value<int> rowid,
     });
 typedef $$AttachmentsTableTableUpdateCompanionBuilder =
@@ -2238,6 +3099,7 @@ typedef $$AttachmentsTableTableUpdateCompanionBuilder =
       Value<Uint8List> wrappedKey,
       Value<Uint8List> meta,
       Value<DateTime> createdAt,
+      Value<bool> isCurrent,
       Value<int> rowid,
     });
 
@@ -2297,6 +3159,11 @@ class $$AttachmentsTableTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<bool> get isCurrent => $composableBuilder(
+    column: $table.isCurrent,
+    builder: (column) => ColumnFilters(column),
+  );
+
   $$ItemsTableTableFilterComposer get itemId {
     final $$ItemsTableTableFilterComposer composer = $composerBuilder(
       composer: this,
@@ -2350,6 +3217,11 @@ class $$AttachmentsTableTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get isCurrent => $composableBuilder(
+    column: $table.isCurrent,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$ItemsTableTableOrderingComposer get itemId {
     final $$ItemsTableTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -2396,6 +3268,9 @@ class $$AttachmentsTableTableAnnotationComposer
 
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<bool> get isCurrent =>
+      $composableBuilder(column: $table.isCurrent, builder: (column) => column);
 
   $$ItemsTableTableAnnotationComposer get itemId {
     final $$ItemsTableTableAnnotationComposer composer = $composerBuilder(
@@ -2456,6 +3331,7 @@ class $$AttachmentsTableTableTableManager
                 Value<Uint8List> wrappedKey = const Value.absent(),
                 Value<Uint8List> meta = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
+                Value<bool> isCurrent = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => AttachmentsTableCompanion(
                 id: id,
@@ -2463,6 +3339,7 @@ class $$AttachmentsTableTableTableManager
                 wrappedKey: wrappedKey,
                 meta: meta,
                 createdAt: createdAt,
+                isCurrent: isCurrent,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -2472,6 +3349,7 @@ class $$AttachmentsTableTableTableManager
                 required Uint8List wrappedKey,
                 required Uint8List meta,
                 required DateTime createdAt,
+                Value<bool> isCurrent = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => AttachmentsTableCompanion.insert(
                 id: id,
@@ -2479,6 +3357,7 @@ class $$AttachmentsTableTableTableManager
                 wrappedKey: wrappedKey,
                 meta: meta,
                 createdAt: createdAt,
+                isCurrent: isCurrent,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -2546,6 +3425,746 @@ typedef $$AttachmentsTableTableProcessedTableManager =
       AttachmentRow,
       PrefetchHooks Function({bool itemId})
     >;
+typedef $$ItemHistoryTableTableCreateCompanionBuilder =
+    ItemHistoryTableCompanion Function({
+      required String id,
+      required String itemId,
+      required int versionNumber,
+      required Uint8List payload,
+      required Uint8List changedFields,
+      required DateTime createdAt,
+      Value<int> rowid,
+    });
+typedef $$ItemHistoryTableTableUpdateCompanionBuilder =
+    ItemHistoryTableCompanion Function({
+      Value<String> id,
+      Value<String> itemId,
+      Value<int> versionNumber,
+      Value<Uint8List> payload,
+      Value<Uint8List> changedFields,
+      Value<DateTime> createdAt,
+      Value<int> rowid,
+    });
+
+final class $$ItemHistoryTableTableReferences
+    extends
+        BaseReferences<
+          _$VaultDatabase,
+          $ItemHistoryTableTable,
+          ItemHistoryRow
+        > {
+  $$ItemHistoryTableTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $ItemsTableTable _itemIdTable(_$VaultDatabase db) =>
+      db.itemsTable.createAlias('item_history__item_id__items__id');
+
+  $$ItemsTableTableProcessedTableManager get itemId {
+    final $_column = $_itemColumn<String>('item_id')!;
+
+    final manager = $$ItemsTableTableTableManager(
+      $_db,
+      $_db.itemsTable,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_itemIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static MultiTypedResultKey<
+    $HistoryAttachmentsTableTable,
+    List<HistoryAttachmentRow>
+  >
+  _historyAttachmentsTableRefsTable(_$VaultDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.historyAttachmentsTable,
+        aliasName: 'item_history__id__item_history_attachments__history_id',
+      );
+
+  $$HistoryAttachmentsTableTableProcessedTableManager
+  get historyAttachmentsTableRefs {
+    final manager = $$HistoryAttachmentsTableTableTableManager(
+      $_db,
+      $_db.historyAttachmentsTable,
+    ).filter((f) => f.historyId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _historyAttachmentsTableRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$ItemHistoryTableTableFilterComposer
+    extends Composer<_$VaultDatabase, $ItemHistoryTableTable> {
+  $$ItemHistoryTableTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get versionNumber => $composableBuilder(
+    column: $table.versionNumber,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<Uint8List> get payload => $composableBuilder(
+    column: $table.payload,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<Uint8List> get changedFields => $composableBuilder(
+    column: $table.changedFields,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$ItemsTableTableFilterComposer get itemId {
+    final $$ItemsTableTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.itemId,
+      referencedTable: $db.itemsTable,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ItemsTableTableFilterComposer(
+            $db: $db,
+            $table: $db.itemsTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<bool> historyAttachmentsTableRefs(
+    Expression<bool> Function($$HistoryAttachmentsTableTableFilterComposer f) f,
+  ) {
+    final $$HistoryAttachmentsTableTableFilterComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.historyAttachmentsTable,
+          getReferencedColumn: (t) => t.historyId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$HistoryAttachmentsTableTableFilterComposer(
+                $db: $db,
+                $table: $db.historyAttachmentsTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+}
+
+class $$ItemHistoryTableTableOrderingComposer
+    extends Composer<_$VaultDatabase, $ItemHistoryTableTable> {
+  $$ItemHistoryTableTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get versionNumber => $composableBuilder(
+    column: $table.versionNumber,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<Uint8List> get payload => $composableBuilder(
+    column: $table.payload,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<Uint8List> get changedFields => $composableBuilder(
+    column: $table.changedFields,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$ItemsTableTableOrderingComposer get itemId {
+    final $$ItemsTableTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.itemId,
+      referencedTable: $db.itemsTable,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ItemsTableTableOrderingComposer(
+            $db: $db,
+            $table: $db.itemsTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ItemHistoryTableTableAnnotationComposer
+    extends Composer<_$VaultDatabase, $ItemHistoryTableTable> {
+  $$ItemHistoryTableTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get versionNumber => $composableBuilder(
+    column: $table.versionNumber,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<Uint8List> get payload =>
+      $composableBuilder(column: $table.payload, builder: (column) => column);
+
+  GeneratedColumn<Uint8List> get changedFields => $composableBuilder(
+    column: $table.changedFields,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  $$ItemsTableTableAnnotationComposer get itemId {
+    final $$ItemsTableTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.itemId,
+      referencedTable: $db.itemsTable,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ItemsTableTableAnnotationComposer(
+            $db: $db,
+            $table: $db.itemsTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<T> historyAttachmentsTableRefs<T extends Object>(
+    Expression<T> Function($$HistoryAttachmentsTableTableAnnotationComposer a)
+    f,
+  ) {
+    final $$HistoryAttachmentsTableTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.historyAttachmentsTable,
+          getReferencedColumn: (t) => t.historyId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$HistoryAttachmentsTableTableAnnotationComposer(
+                $db: $db,
+                $table: $db.historyAttachmentsTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+}
+
+class $$ItemHistoryTableTableTableManager
+    extends
+        RootTableManager<
+          _$VaultDatabase,
+          $ItemHistoryTableTable,
+          ItemHistoryRow,
+          $$ItemHistoryTableTableFilterComposer,
+          $$ItemHistoryTableTableOrderingComposer,
+          $$ItemHistoryTableTableAnnotationComposer,
+          $$ItemHistoryTableTableCreateCompanionBuilder,
+          $$ItemHistoryTableTableUpdateCompanionBuilder,
+          (ItemHistoryRow, $$ItemHistoryTableTableReferences),
+          ItemHistoryRow,
+          PrefetchHooks Function({
+            bool itemId,
+            bool historyAttachmentsTableRefs,
+          })
+        > {
+  $$ItemHistoryTableTableTableManager(
+    _$VaultDatabase db,
+    $ItemHistoryTableTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ItemHistoryTableTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ItemHistoryTableTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ItemHistoryTableTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> itemId = const Value.absent(),
+                Value<int> versionNumber = const Value.absent(),
+                Value<Uint8List> payload = const Value.absent(),
+                Value<Uint8List> changedFields = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ItemHistoryTableCompanion(
+                id: id,
+                itemId: itemId,
+                versionNumber: versionNumber,
+                payload: payload,
+                changedFields: changedFields,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String itemId,
+                required int versionNumber,
+                required Uint8List payload,
+                required Uint8List changedFields,
+                required DateTime createdAt,
+                Value<int> rowid = const Value.absent(),
+              }) => ItemHistoryTableCompanion.insert(
+                id: id,
+                itemId: itemId,
+                versionNumber: versionNumber,
+                payload: payload,
+                changedFields: changedFields,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$ItemHistoryTableTable, ItemHistoryRow>(table),
+                  $$ItemHistoryTableTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback:
+              ({itemId = false, historyAttachmentsTableRefs = false}) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (historyAttachmentsTableRefs) db.historyAttachmentsTable,
+                  ],
+                  addJoins:
+                      <
+                        T extends TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (itemId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.itemId,
+                            referencedTable: $$ItemHistoryTableTableReferences
+                                ._itemIdTable(db),
+                            referencedColumn: $$ItemHistoryTableTableReferences
+                                ._itemIdTable(db)
+                                .id,
+                          ) as T;
+                        }
+
+                        return state;
+                      },
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (historyAttachmentsTableRefs)
+                        await $_getPrefetchedDataByColumns<
+                          ItemHistoryRow,
+                          $ItemHistoryTableTable,
+                          HistoryAttachmentRow,
+                          $HistoryAttachmentsTableTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$ItemHistoryTableTableReferences
+                              ._historyAttachmentsTableRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$ItemHistoryTableTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).historyAttachmentsTableRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'history_id',
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
+              },
+        ),
+      );
+}
+
+typedef $$ItemHistoryTableTableProcessedTableManager =
+    ProcessedTableManager<
+      _$VaultDatabase,
+      $ItemHistoryTableTable,
+      ItemHistoryRow,
+      $$ItemHistoryTableTableFilterComposer,
+      $$ItemHistoryTableTableOrderingComposer,
+      $$ItemHistoryTableTableAnnotationComposer,
+      $$ItemHistoryTableTableCreateCompanionBuilder,
+      $$ItemHistoryTableTableUpdateCompanionBuilder,
+      (ItemHistoryRow, $$ItemHistoryTableTableReferences),
+      ItemHistoryRow,
+      PrefetchHooks Function({bool itemId, bool historyAttachmentsTableRefs})
+    >;
+typedef $$HistoryAttachmentsTableTableCreateCompanionBuilder =
+    HistoryAttachmentsTableCompanion Function({
+      required String historyId,
+      required String attachmentId,
+      Value<int> rowid,
+    });
+typedef $$HistoryAttachmentsTableTableUpdateCompanionBuilder =
+    HistoryAttachmentsTableCompanion Function({
+      Value<String> historyId,
+      Value<String> attachmentId,
+      Value<int> rowid,
+    });
+
+final class $$HistoryAttachmentsTableTableReferences
+    extends
+        BaseReferences<
+          _$VaultDatabase,
+          $HistoryAttachmentsTableTable,
+          HistoryAttachmentRow
+        > {
+  $$HistoryAttachmentsTableTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $ItemHistoryTableTable _historyIdTable(_$VaultDatabase db) => db
+      .itemHistoryTable
+      .createAlias('item_history_attachments__history_id__item_history__id');
+
+  $$ItemHistoryTableTableProcessedTableManager get historyId {
+    final $_column = $_itemColumn<String>('history_id')!;
+
+    final manager = $$ItemHistoryTableTableTableManager(
+      $_db,
+      $_db.itemHistoryTable,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_historyIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$HistoryAttachmentsTableTableFilterComposer
+    extends Composer<_$VaultDatabase, $HistoryAttachmentsTableTable> {
+  $$HistoryAttachmentsTableTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get attachmentId => $composableBuilder(
+    column: $table.attachmentId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$ItemHistoryTableTableFilterComposer get historyId {
+    final $$ItemHistoryTableTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.historyId,
+      referencedTable: $db.itemHistoryTable,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ItemHistoryTableTableFilterComposer(
+            $db: $db,
+            $table: $db.itemHistoryTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$HistoryAttachmentsTableTableOrderingComposer
+    extends Composer<_$VaultDatabase, $HistoryAttachmentsTableTable> {
+  $$HistoryAttachmentsTableTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get attachmentId => $composableBuilder(
+    column: $table.attachmentId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$ItemHistoryTableTableOrderingComposer get historyId {
+    final $$ItemHistoryTableTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.historyId,
+      referencedTable: $db.itemHistoryTable,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ItemHistoryTableTableOrderingComposer(
+            $db: $db,
+            $table: $db.itemHistoryTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$HistoryAttachmentsTableTableAnnotationComposer
+    extends Composer<_$VaultDatabase, $HistoryAttachmentsTableTable> {
+  $$HistoryAttachmentsTableTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get attachmentId => $composableBuilder(
+    column: $table.attachmentId,
+    builder: (column) => column,
+  );
+
+  $$ItemHistoryTableTableAnnotationComposer get historyId {
+    final $$ItemHistoryTableTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.historyId,
+      referencedTable: $db.itemHistoryTable,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ItemHistoryTableTableAnnotationComposer(
+            $db: $db,
+            $table: $db.itemHistoryTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$HistoryAttachmentsTableTableTableManager
+    extends
+        RootTableManager<
+          _$VaultDatabase,
+          $HistoryAttachmentsTableTable,
+          HistoryAttachmentRow,
+          $$HistoryAttachmentsTableTableFilterComposer,
+          $$HistoryAttachmentsTableTableOrderingComposer,
+          $$HistoryAttachmentsTableTableAnnotationComposer,
+          $$HistoryAttachmentsTableTableCreateCompanionBuilder,
+          $$HistoryAttachmentsTableTableUpdateCompanionBuilder,
+          (HistoryAttachmentRow, $$HistoryAttachmentsTableTableReferences),
+          HistoryAttachmentRow,
+          PrefetchHooks Function({bool historyId})
+        > {
+  $$HistoryAttachmentsTableTableTableManager(
+    _$VaultDatabase db,
+    $HistoryAttachmentsTableTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$HistoryAttachmentsTableTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$HistoryAttachmentsTableTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$HistoryAttachmentsTableTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> historyId = const Value.absent(),
+                Value<String> attachmentId = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => HistoryAttachmentsTableCompanion(
+                historyId: historyId,
+                attachmentId: attachmentId,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String historyId,
+                required String attachmentId,
+                Value<int> rowid = const Value.absent(),
+              }) => HistoryAttachmentsTableCompanion.insert(
+                historyId: historyId,
+                attachmentId: attachmentId,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<
+                    $HistoryAttachmentsTableTable,
+                    HistoryAttachmentRow
+                  >(table),
+                  $$HistoryAttachmentsTableTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({historyId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (historyId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.historyId,
+                        referencedTable:
+                            $$HistoryAttachmentsTableTableReferences
+                                ._historyIdTable(db),
+                        referencedColumn:
+                            $$HistoryAttachmentsTableTableReferences
+                                ._historyIdTable(db)
+                                .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$HistoryAttachmentsTableTableProcessedTableManager =
+    ProcessedTableManager<
+      _$VaultDatabase,
+      $HistoryAttachmentsTableTable,
+      HistoryAttachmentRow,
+      $$HistoryAttachmentsTableTableFilterComposer,
+      $$HistoryAttachmentsTableTableOrderingComposer,
+      $$HistoryAttachmentsTableTableAnnotationComposer,
+      $$HistoryAttachmentsTableTableCreateCompanionBuilder,
+      $$HistoryAttachmentsTableTableUpdateCompanionBuilder,
+      (HistoryAttachmentRow, $$HistoryAttachmentsTableTableReferences),
+      HistoryAttachmentRow,
+      PrefetchHooks Function({bool historyId})
+    >;
 
 class $VaultDatabaseManager {
   final _$VaultDatabase _db;
@@ -2556,4 +4175,11 @@ class $VaultDatabaseManager {
       $$ItemsTableTableTableManager(_db, _db.itemsTable);
   $$AttachmentsTableTableTableManager get attachmentsTable =>
       $$AttachmentsTableTableTableManager(_db, _db.attachmentsTable);
+  $$ItemHistoryTableTableTableManager get itemHistoryTable =>
+      $$ItemHistoryTableTableTableManager(_db, _db.itemHistoryTable);
+  $$HistoryAttachmentsTableTableTableManager get historyAttachmentsTable =>
+      $$HistoryAttachmentsTableTableTableManager(
+        _db,
+        _db.historyAttachmentsTable,
+      );
 }

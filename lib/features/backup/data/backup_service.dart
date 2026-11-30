@@ -112,9 +112,11 @@ class BackupService {
           .read(itemRepositoryProvider)
           .getAll(includeDeleted: true);
       final all = await attachments.listAll();
+      final itemRepo = _ref.read(itemRepositoryProvider);
       final contents = BackupContents(
         templates: await _ref.read(templateRepositoryProvider).getAll(),
         items: items,
+        history: [for (final i in items) ...await itemRepo.history(i.id)],
         attachments: [for (final a in all) (a, () => attachments.open(a.id))],
         createdAt: now,
         platform: Platform.operatingSystem,
@@ -227,13 +229,6 @@ class BackupService {
     );
     final templates = DriftTemplateRepository(tempDb);
     final newId = _ref.read(itemIdGeneratorProvider);
-    final items = DriftItemRepository(
-      db: tempDb,
-      cipher: _ref.read(itemCipherProvider),
-      vaultKey: vaultKey.copy(),
-      templates: templates,
-      newId: newId,
-    );
     final attachments = DriftAttachmentRepository(
       db: tempDb,
       cipher: _ref.read(attachmentCipherProvider),
@@ -241,6 +236,14 @@ class BackupService {
       vaultKey: vaultKey.copy(),
       directory: paths.attachmentsRestoring,
       newId: newId,
+    );
+    final items = DriftItemRepository(
+      db: tempDb,
+      cipher: _ref.read(itemCipherProvider),
+      vaultKey: vaultKey.copy(),
+      templates: templates,
+      newId: newId,
+      onAttachmentsOrphaned: attachments.deleteFiles,
     );
 
     var added = 0;
@@ -297,6 +300,9 @@ class BackupService {
                   updated++;
                 }
                 progress(1);
+              case RecordType.history:
+                // Merged by id; the 3-version limit is applied at the end.
+                await items.putRestoredVersion(BackupCodec.historyFrom(r.json));
               case RecordType.attachmentBegin:
                 final a = BackupCodec.attachmentFrom(r.json);
                 if (existingAttachments.contains(a.id)) return;
@@ -308,6 +314,7 @@ class BackupService {
                   source: controller.stream,
                   id: a.id,
                   createdAt: a.createdAt,
+                  current: a.isCurrent,
                 );
                 // Errors are collected at attachmentEnd.
                 unawaited(future.then((_) {}, onError: (Object _) {}));
@@ -338,6 +345,8 @@ class BackupService {
         rethrow;
       }
       // The reader only returns after the manifest checked out.
+      // Merged vaults may now hold more than 3 versions of an item.
+      await items.pruneAllHistory();
       await tempDb.close();
       tempClosed = true;
 
@@ -393,6 +402,13 @@ class BackupService {
       await src.copy('${tempAttachments.path}/${row.id}.bin');
       await to.into(to.attachmentsTable).insert(row);
       attachmentIds.add(row.id);
+    }
+    // History rows are encrypted with the same vault key: copy as-is.
+    for (final row in await from.select(from.itemHistoryTable).get()) {
+      await to.into(to.itemHistoryTable).insert(row);
+    }
+    for (final row in await from.select(from.historyAttachmentsTable).get()) {
+      await to.into(to.historyAttachmentsTable).insert(row);
     }
   }
 

@@ -5,15 +5,13 @@ import 'package:arken/core/security/auto_lock.dart';
 import 'package:arken/features/items/data/attachment_picker.dart';
 import 'package:arken/features/items/data/item_providers.dart';
 import 'package:arken/features/items/domain/attachment.dart';
+import 'package:arken/features/items/presentation/controllers/items_controller.dart';
+
+export 'items_controller.dart' show itemAttachmentsProvider;
 
 /// The platform file picker. Overridden with a fake in tests.
 final attachmentPickerProvider = Provider<AttachmentPicker>(
   (ref) => const FilePickerAttachmentPicker(),
-);
-
-/// Decrypted metadata of an item's attachments.
-final itemAttachmentsProvider = FutureProvider.family<List<Attachment>, String>(
-  (ref, itemId) => ref.watch(attachmentRepositoryProvider).listForItem(itemId),
 );
 
 final attachmentActionsProvider = Provider<AttachmentActions>(
@@ -32,31 +30,86 @@ class AttachmentActions {
       .read(autoLockGuardProvider)
       .run(_ref.read(attachmentPickerProvider).pick);
 
-  /// Encrypts and attaches [files] to [itemId], then wipes the picker's
-  /// plaintext copies. Returns the names that could not be attached.
-  Future<List<String>> attach(
+  /// Encrypts [files] for [itemId] without making them part of the item
+  /// yet (see `ItemsController.save(addAttachmentIds: …)`), then wipes the
+  /// picker's plaintext copies. Returns the staged ids and the names that
+  /// could not be encrypted.
+  Future<({List<String> ids, List<String> failed})> stage(
     String itemId,
-    List<PickedAttachment> files,
-  ) async {
+    List<PickedAttachment> files, {
+    bool current = false,
+  }) async {
     final repo = _ref.read(attachmentRepositoryProvider);
+    final ids = <String>[];
     final failed = <String>[];
     try {
       for (final f in files) {
         try {
-          await repo.add(itemId: itemId, name: f.name, source: f.openRead());
+          final a = await repo.add(
+            itemId: itemId,
+            name: f.name,
+            source: f.openRead(),
+            current: current,
+          );
+          ids.add(a.id);
         } on Exception {
           failed.add(f.name);
         }
       }
     } finally {
       await _ref.read(attachmentPickerProvider).cleanup();
-      _ref.invalidate(itemAttachmentsProvider(itemId));
     }
-    return failed;
+    return (ids: ids, failed: failed);
   }
 
+  /// Deletes staged attachments that were never attached (save failed).
+  Future<void> discardStaged(List<String> ids) async {
+    final repo = _ref.read(attachmentRepositoryProvider);
+    for (final id in ids) {
+      await repo.delete(id);
+    }
+  }
+
+  /// Attaches [files] to [itemId]. For an existing item this is an edit:
+  /// the previous version (without the files) goes into history. A brand
+  /// new item ([newItem]) gets them directly, without history.
+  /// Returns the names that could not be attached.
+  Future<List<String>> attach(
+    String itemId,
+    List<PickedAttachment> files, {
+    bool newItem = false,
+  }) async {
+    final staged = await stage(itemId, files, current: newItem);
+    if (newItem || staged.ids.isEmpty) {
+      _ref.invalidate(itemAttachmentsProvider(itemId));
+      return staged.failed;
+    }
+    try {
+      final item = await _ref.read(itemRepositoryProvider).getById(itemId);
+      if (item == null) throw StateError('Item $itemId is gone');
+      await _ref
+          .read(itemsControllerProvider.notifier)
+          .save(item, item.content, addAttachmentIds: staged.ids);
+    } catch (_) {
+      await discardStaged(staged.ids);
+      rethrow;
+    }
+    return staged.failed;
+  }
+
+  /// Removes [attachment] from its item's current version. The file stays
+  /// while the history entry created by this change still needs it.
   Future<void> delete(Attachment attachment) async {
-    await _ref.read(attachmentRepositoryProvider).delete(attachment.id);
+    final item = await _ref
+        .read(itemRepositoryProvider)
+        .getById(attachment.itemId);
+    if (item == null) {
+      await _ref.read(attachmentRepositoryProvider).delete(attachment.id);
+    } else {
+      await _ref
+          .read(itemsControllerProvider.notifier)
+          .save(item, item.content, removeAttachmentIds: [attachment.id]);
+    }
     _ref.invalidate(itemAttachmentsProvider(attachment.itemId));
   }
 }

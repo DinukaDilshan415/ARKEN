@@ -12,7 +12,13 @@ import 'package:arken/features/backup/domain/backup_models.dart';
 /// `docs/backup.md`.
 abstract final class BackupFormat {
   static final magic = ascii.encode('ARKENBAK');
-  static const version = 1;
+
+  /// 1: items and attachments. 2: adds item history (`history` records,
+  /// `current` on attachments).
+  static const version = 2;
+
+  /// Oldest version this app still restores.
+  static const minVersion = 1;
   static const kdfArgon2id13 = 1;
   static const saltBytes = 16;
   static const headerLength = 36;
@@ -34,6 +40,9 @@ abstract final class RecordType {
   static const attachmentBegin = 4;
   static const attachmentData = 5;
   static const attachmentEnd = 6;
+
+  /// A previous item version (format 2+).
+  static const history = 7;
   static const manifest = 15;
 }
 
@@ -44,8 +53,11 @@ class BackupHeader {
     required this.passwordKind,
     required this.kdfParams,
     required this.salt,
+    this.version = BackupFormat.version,
   });
 
+  /// Format version (older ones are written only by tests).
+  final int version;
   final BackupPasswordKind passwordKind;
   final KdfParams kdfParams;
   final Uint8List salt;
@@ -54,7 +66,7 @@ class BackupHeader {
     final out = Uint8List(BackupFormat.headerLength);
     final view = ByteData.sublistView(out);
     out.setRange(0, 8, BackupFormat.magic);
-    out[8] = BackupFormat.version;
+    out[8] = version;
     out[9] = passwordKind.code;
     out[10] = BackupFormat.kdfArgon2id13;
     out[11] = 0;
@@ -64,8 +76,9 @@ class BackupHeader {
     return out;
   }
 
-  /// Throws [BackupFormatException] for anything that isn't a valid v1
-  /// header, including KDF parameters weaker than the minimum.
+  /// Throws [BackupFormatException] for anything that isn't a valid
+  /// header of a supported version, including KDF parameters weaker than
+  /// the minimum.
   factory BackupHeader.decode(Uint8List bytes) {
     if (bytes.length < BackupFormat.headerLength) {
       throw const BackupFormatException('File is too short');
@@ -75,10 +88,13 @@ class BackupHeader {
         throw const BackupFormatException('Not an ARKEN backup');
       }
     }
-    if (bytes[8] != BackupFormat.version) {
+    if (bytes[8] > BackupFormat.version) {
       throw const BackupFormatException(
         'This backup was made by a newer version of ARKEN',
       );
+    }
+    if (bytes[8] < BackupFormat.minVersion) {
+      throw const BackupFormatException('Unsupported backup version');
     }
     final kind = BackupPasswordKind.fromCode(bytes[9]);
     if (kind == null || bytes[10] != BackupFormat.kdfArgon2id13) {
@@ -98,6 +114,7 @@ class BackupHeader {
       passwordKind: kind,
       kdfParams: params,
       salt: Uint8List.fromList(bytes.sublist(20, 36)),
+      version: bytes[8],
     );
   }
 

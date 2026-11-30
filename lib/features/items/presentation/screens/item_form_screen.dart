@@ -124,17 +124,36 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
     try {
       final content = _content(template);
       final String itemId;
+      var failed = const <String>[];
       if (_original case final original?) {
-        itemId = (await controller.save(original, content)).id;
+        // New files and the edit are saved together: one history entry.
+        final staged = _pending.isEmpty
+            ? (ids: const <String>[], failed: const <String>[])
+            : await attachments.stage(original.id, List.of(_pending));
+        failed = staged.failed;
+        try {
+          itemId = (await controller.save(
+            original,
+            content,
+            addAttachmentIds: staged.ids,
+          )).id;
+        } catch (_) {
+          await attachments.discardStaged(staged.ids);
+          rethrow;
+        }
       } else {
         itemId = (await controller.create(template.id, content)).id;
-      }
-      if (_pending.isNotEmpty) {
-        final failed = await attachments.attach(itemId, List.of(_pending));
-        _pending.clear();
-        if (failed.isNotEmpty && mounted) {
-          showMessage(context, 'Could not attach: ${failed.join(', ')}');
+        if (_pending.isNotEmpty) {
+          failed = await attachments.attach(
+            itemId,
+            List.of(_pending),
+            newItem: true,
+          );
         }
+      }
+      _pending.clear();
+      if (failed.isNotEmpty && mounted) {
+        showMessage(context, 'Could not attach: ${failed.join(', ')}');
       }
       if (!mounted) return;
       if (isWideLayout(context)) {

@@ -11,6 +11,7 @@ class Attachment {
     required this.mimeType,
     required this.size,
     required this.createdAt,
+    this.isCurrent = true,
   });
 
   final String id;
@@ -21,6 +22,9 @@ class Attachment {
   /// Plaintext size in bytes.
   final int size;
   final DateTime createdAt;
+
+  /// False for files only an older version (history entry) still uses.
+  final bool isCurrent;
 
   bool get isImage => mimeType.startsWith('image/');
   bool get isPdf => mimeType == 'application/pdf';

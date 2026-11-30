@@ -17,8 +17,11 @@ class DetailFieldRow extends StatefulWidget {
     required this.field,
     required this.value,
     required this.onCopy,
+    this.changed = false,
   });
 
+  /// Highlights a value that differs from the current version (history).
+  final bool changed;
   final TemplateField field;
   final String value;
   final VoidCallback onCopy;
@@ -56,7 +59,8 @@ class _DetailFieldRowState extends State<DetailFieldRow> {
       letterSpacing: masked ? 3 : null,
     );
 
-    return Padding(
+    return Container(
+      color: widget.changed ? context.colors.tertiaryContainer : null,
       padding: const EdgeInsets.fromLTRB(20, 14, 14, 14),
       child: Row(
         children: [
@@ -74,6 +78,14 @@ class _DetailFieldRowState extends State<DetailFieldRow> {
                           style: TextStyle(
                             color: StrengthMeter.colorFor(context, strength),
                             fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      if (widget.changed)
+                        TextSpan(
+                          text: ' · Changed',
+                          style: TextStyle(
+                            color: context.colors.onTertiaryContainer,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                     ],

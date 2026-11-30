@@ -7,10 +7,15 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:arken/core/database/vault_database_opener.dart';
 import 'package:arken/features/auth/presentation/controllers/vault_controller.dart';
+import 'package:arken/core/crypto/crypto.dart';
+import 'package:arken/features/auth/presentation/controllers/auth_providers.dart';
 import 'package:arken/features/backup/data/backup_files.dart';
+import 'package:arken/features/backup/data/backup_format.dart';
+import 'package:arken/features/backup/data/backup_writer.dart';
 import 'package:arken/features/backup/data/backup_service.dart';
 import 'package:arken/features/backup/domain/backup_models.dart';
 import 'package:arken/features/items/data/item_providers.dart';
+import 'package:arken/features/items/domain/item_history.dart';
 import 'package:arken/features/items/domain/vault_item.dart';
 import 'package:arken/features/settings/presentation/controllers/settings_controller.dart';
 
@@ -340,6 +345,174 @@ void main() {
       );
       expect(f.restoring.existsSync(), isFalse);
       expect(f.attachmentsRestoring.existsSync(), isFalse);
+    });
+  });
+
+  group('item history', () {
+    late TestEnv target;
+    late ProviderContainer dst;
+
+    setUp(() async {
+      target = await TestEnv.create();
+      dst = await target.unlockedWith([]);
+    });
+    tearDown(() => target.dispose());
+
+    Future<void> editGmail(ProviderContainer c, String password) async {
+      final repo = c.read(itemRepositoryProvider);
+      final gmail = (await repo.getById(await idOf(c, 'Gmail')))!;
+      await repo.updateItem(
+        gmail,
+        gmail.content.copyWith(
+          fields: {...gmail.content.fields, 'password': password},
+        ),
+      );
+    }
+
+    /// Replaces the passport scan: the old file lives on in history.
+    Future<String> replaceScan(ProviderContainer c) async {
+      final id = await idOf(c, 'Passport');
+      final files = c.read(attachmentRepositoryProvider);
+      final old = (await files.listForItem(id)).single.id;
+      final next = await files.add(
+        itemId: id,
+        name: 'scan-2026.pdf',
+        source: Stream.value(utf8.encode('%PDF new scan')),
+        current: false,
+      );
+      final repo = c.read(itemRepositoryProvider);
+      await repo.updateItem(
+        (await repo.getById(id))!,
+        (await repo.getById(id))!.content,
+        addAttachmentIds: [next.id],
+        removeAttachmentIds: [old],
+      );
+      return old;
+    }
+
+    Future<void> restoreInto(
+      ProviderContainer c,
+      File file,
+      RestoreMode mode,
+    ) async {
+      final service = c.read(backupServiceProvider);
+      final v = await service.verify(file, _backupPw);
+      try {
+        await service.restore(v, mode);
+      } finally {
+        v.dispose();
+      }
+    }
+
+    test('round-trip keeps versions and their files', () async {
+      await editGmail(src, 'Pw-v2');
+      await editGmail(src, 'Pw-v3');
+      final oldScan = await replaceScan(src);
+
+      final file = await export(src, outDir(source));
+      await restoreInto(dst, file, RestoreMode.replace);
+
+      final repo = dst.read(itemRepositoryProvider);
+      final gmail = await repo.history(await idOf(dst, 'Gmail'));
+      expect([for (final v in gmail) v.versionNumber], [2, 1]);
+      expect(gmail.first.content.fields['password'], 'Pw-v2');
+      expect(gmail.last.content.fields['password'], 'Pw-gmail');
+      expect(gmail.first.changedFields, ['Password']);
+
+      final passportId = await idOf(dst, 'Passport');
+      final files = dst.read(attachmentRepositoryProvider);
+      expect(
+        (await files.listForItem(passportId)).single.name,
+        'scan-2026.pdf',
+      );
+      final version = (await repo.history(passportId)).single;
+      expect(version.attachmentIds, {oldScan});
+      expect(await files.open(oldScan), _pdf);
+    });
+
+    test('a version 1 backup (no history) still restores', () async {
+      // Write a genuine format-1 file from the source vault.
+      final kdf = src.read(keyDerivationProvider);
+      final header = BackupHeader(
+        passwordKind: BackupPasswordKind.separate,
+        kdfParams: src.read(kdfParamsProvider),
+        salt: kdf.generateSalt(),
+        version: 1,
+      );
+      final key = await kdf.deriveMasterKeyIsolated(
+        password: _backupPw,
+        salt: header.salt,
+        params: header.kdfParams,
+      );
+      final files = src.read(attachmentRepositoryProvider);
+      final file = File('${source.directory.path}/old.arken');
+      try {
+        await BackupWriter(source.sodium).writeFile(
+          file: file,
+          header: header,
+          key: key,
+          contents: BackupContents(
+            templates: await src.read(templateRepositoryProvider).getAll(),
+            items: await src
+                .read(itemRepositoryProvider)
+                .getAll(includeDeleted: true),
+            attachments: [
+              for (final a in await files.listAll())
+                (a, () => files.open(a.id)),
+            ],
+            createdAt: DateTime.utc(2026, 11, 1),
+            platform: 'android',
+          ),
+        );
+      } finally {
+        key.dispose();
+      }
+      expect((await BackupHeader.read(file)).version, 1);
+
+      await restoreInto(dst, file, RestoreMode.replace);
+      final repo = dst.read(itemRepositoryProvider);
+      final titles = (await repo.getAll(includeDeleted: true))
+          .map((i) => i.title);
+      expect(titles.toSet(), {'Gmail', 'Passport', 'Trashed note'});
+      expect(await repo.history(await idOf(dst, 'Gmail')), isEmpty);
+      final passport = await idOf(dst, 'Passport');
+      final scan =
+          (await dst.read(attachmentRepositoryProvider).listForItem(passport))
+              .single;
+      expect(await dst.read(attachmentRepositoryProvider).open(scan.id), _pdf);
+    });
+
+    test('Merge combines history by id and keeps the newest 3', () async {
+      await editGmail(src, 'Pw-v2');
+      await editGmail(src, 'Pw-v3');
+      await restoreInto(
+        dst,
+        await export(src, outDir(source)),
+        RestoreMode.replace,
+      );
+      // Both vaults now share Gmail with versions 1 and 2. Diverge:
+      await editGmail(dst, 'Target-4');
+      await editGmail(dst, 'Target-5');
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      await editGmail(src, 'Source-4');
+
+      await restoreInto(
+        dst,
+        await export(src, Directory('${source.directory.path}/e2')),
+        RestoreMode.merge,
+      );
+      final history = await dst
+          .read(itemRepositoryProvider)
+          .history(await idOf(dst, 'Gmail'));
+      expect(history, hasLength(ItemHistory.maxVersions));
+      // Newest first by version number; the target's version 4 leads.
+      expect(history.first.versionNumber, 4);
+      expect(history.first.content.fields['password'], 'Target-4');
+      expect(
+        history.map((v) => v.id).toSet(),
+        hasLength(ItemHistory.maxVersions),
+        reason: 'entries merged by id, no duplicates',
+      );
     });
   });
 

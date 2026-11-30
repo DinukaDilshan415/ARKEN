@@ -13,6 +13,7 @@ import 'package:arken/features/items/presentation/controllers/items_controller.d
 import 'package:arken/features/items/presentation/widgets/attachments_section.dart';
 import 'package:arken/features/items/presentation/widgets/detail_field_row.dart';
 import 'package:arken/features/items/presentation/widgets/detail_hero.dart';
+import 'package:arken/features/items/presentation/widgets/history_widgets.dart';
 import 'package:arken/features/items/presentation/widgets/vault_workspace.dart';
 import 'package:arken/core/theme/arken_status_colors.dart';
 
@@ -85,6 +86,21 @@ class _Detail extends ConsumerWidget {
     }
   }
 
+  Future<void> _clearHistory(BuildContext context, WidgetRef ref) async {
+    final ok = await confirmHistoryAction(
+      context,
+      title: 'Clear history?',
+      message:
+          'All previous versions of “${item.title}” are deleted. The '
+          'current version stays as it is.',
+      confirm: 'Clear history',
+      destructive: true,
+    );
+    if (!ok) return;
+    await ref.read(itemsControllerProvider.notifier).clearHistory(item.id);
+    if (context.mounted) showSuccessToast(context, 'History cleared');
+  }
+
   Future<void> _trash(BuildContext context, WidgetRef ref) async {
     final controller = ref.read(itemsControllerProvider.notifier);
     await controller.moveToTrash(item.id);
@@ -132,6 +148,8 @@ class _Detail extends ConsumerWidget {
       onFavourite: () =>
           ref.read(itemsControllerProvider.notifier).toggleFavorite(item),
       onEdit: () => VaultNav.edit(context, item.id, inCategory: inCategory),
+      historyCount: ref.watch(itemHistoryProvider(item.id)).value?.length ?? 0,
+      onClearHistory: () => _clearHistory(context, ref),
       copyLabel: primarySecret == null
           ? null
           : 'Copy ${primarySecret.$1.label.toLowerCase()}',
@@ -198,6 +216,8 @@ class _Detail extends ConsumerWidget {
               ],
               const SizedBox(height: 16),
               AttachmentsSection(itemId: item.id),
+              const SizedBox(height: 16),
+              HistoryCard(itemId: item.id),
               const SizedBox(height: 16),
               Text(
                 'Created ${formatDate(item.createdAt)}'

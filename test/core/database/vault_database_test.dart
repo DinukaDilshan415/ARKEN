@@ -168,6 +168,8 @@ void main() {
         "'2026-01-01')",
       );
       // Turn it back into a version-1 database.
+      await db.customStatement('DROP TABLE item_history_attachments');
+      await db.customStatement('DROP TABLE item_history');
       await db.customStatement('DROP TABLE attachments');
       await db.customStatement('PRAGMA user_version = 1');
       await db.close();
@@ -175,8 +177,71 @@ void main() {
       db = open(key);
       expect(await db.select(db.attachmentsTable).get(), isEmpty);
       expect(await db.select(db.itemsTable).get(), hasLength(1));
+      expect(await db.select(db.itemHistoryTable).get(), isEmpty);
       final version = await db.customSelect('PRAGMA user_version').getSingle();
-      expect(version.data.values.single, 2);
+      expect(version.data.values.single, 3);
+      await db.close();
+    });
+
+    test('a schema-2 vault gains item history; items and files intact', () async {
+      final key = randomKeyHex();
+      var db = open(key);
+      await db.customStatement(
+        'INSERT INTO items (id, template_id, payload, revision, created_at, '
+        "updated_at) VALUES ('i1', 'login', x'01', 1, '2026-01-01', "
+        "'2026-01-01')",
+      );
+      await db.customStatement(
+        'INSERT INTO attachments (id, item_id, wrapped_key, meta, created_at) '
+        "VALUES ('a1', 'i1', x'02', x'03', '2026-01-01')",
+      );
+      // Turn it back into a version-2 database (no history, no is_current).
+      await db.customStatement('DROP TABLE item_history_attachments');
+      await db.customStatement('DROP TABLE item_history');
+      await db.customStatement(
+        'ALTER TABLE attachments DROP COLUMN is_current',
+      );
+      await db.customStatement('PRAGMA user_version = 2');
+      await db.close();
+
+      db = open(key);
+      final version = await db.customSelect('PRAGMA user_version').getSingle();
+      expect(version.data.values.single, 3);
+      expect(await db.select(db.itemsTable).get(), hasLength(1));
+      final attachment = await db.select(db.attachmentsTable).getSingle();
+      expect(attachment.id, 'a1');
+      expect(
+        attachment.isCurrent,
+        isTrue,
+        reason: 'existing files stay current',
+      );
+      // The new tables work.
+      await db
+          .into(db.itemHistoryTable)
+          .insert(
+            ItemHistoryTableCompanion.insert(
+              id: 'h1',
+              itemId: 'i1',
+              versionNumber: 1,
+              payload: Uint8List.fromList([1]),
+              changedFields: Uint8List.fromList([2]),
+              createdAt: DateTime.utc(2026),
+            ),
+          );
+      await db
+          .into(db.historyAttachmentsTable)
+          .insert(
+            HistoryAttachmentsTableCompanion.insert(
+              historyId: 'h1',
+              attachmentId: 'a1',
+            ),
+          );
+      expect(await db.select(db.itemHistoryTable).get(), hasLength(1));
+      // Deleting the item cascades to its history (foreign keys are on).
+      await db.customStatement("DELETE FROM attachments WHERE id = 'a1'");
+      await db.customStatement("DELETE FROM items WHERE id = 'i1'");
+      expect(await db.select(db.itemHistoryTable).get(), isEmpty);
+      expect(await db.select(db.historyAttachmentsTable).get(), isEmpty);
       await db.close();
     });
   });

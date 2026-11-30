@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:arken/features/items/data/item_providers.dart';
+import 'package:arken/features/items/domain/attachment.dart';
+import 'package:arken/features/items/domain/item_history.dart';
 import 'package:arken/features/items/domain/item_repository.dart';
 import 'package:arken/features/items/domain/item_template.dart';
 import 'package:arken/features/items/domain/vault_item.dart';
@@ -35,6 +37,17 @@ final vaultOverviewProvider = FutureProvider<VaultOverview>((ref) async {
   );
 });
 
+/// Previous versions of an item, newest first. Decrypted only while the
+/// vault is unlocked (the repository is disposed on lock).
+final itemHistoryProvider = FutureProvider.family<List<ItemVersion>, String>(
+  (ref, itemId) => ref.watch(itemRepositoryProvider).history(itemId),
+);
+
+/// Decrypted metadata of an item's current attachments.
+final itemAttachmentsProvider = FutureProvider.family<List<Attachment>, String>(
+  (ref, itemId) => ref.watch(attachmentRepositoryProvider).listForItem(itemId),
+);
+
 /// Live (non-trashed) items, newest first, for the current unlock session.
 final itemsControllerProvider =
     AsyncNotifierProvider<ItemsController, List<VaultItem>>(
@@ -53,10 +66,47 @@ class ItemsController extends AsyncNotifier<List<VaultItem>> {
     return item;
   }
 
-  Future<VaultItem> save(VaultItem item, ItemContent content) async {
-    final updated = await _repo.update(item, content);
+  /// Saves an edit (and attachment changes) as one new version; the
+  /// previous one goes into history.
+  Future<VaultItem> save(
+    VaultItem item,
+    ItemContent content, {
+    Iterable<String> addAttachmentIds = const [],
+    Iterable<String> removeAttachmentIds = const [],
+  }) async {
+    final updated = await _repo.updateItem(
+      item,
+      content,
+      addAttachmentIds: addAttachmentIds,
+      removeAttachmentIds: removeAttachmentIds,
+    );
     await _reload();
+    _refreshItem(item.id);
     return updated;
+  }
+
+  /// Makes an older version current (the current one goes into history).
+  Future<VaultItem> restoreVersion(VaultItem item, String versionId) async {
+    final updated = await _repo.restoreVersion(item, versionId);
+    await _reload();
+    _refreshItem(item.id);
+    return updated;
+  }
+
+  Future<void> deleteVersion(String itemId, String versionId) async {
+    await _repo.deleteVersion(versionId);
+    _refreshItem(itemId);
+  }
+
+  Future<void> clearHistory(String itemId) async {
+    await _repo.clearHistory(itemId);
+    _refreshItem(itemId);
+  }
+
+  void _refreshItem(String itemId) {
+    ref
+      ..invalidate(itemHistoryProvider(itemId))
+      ..invalidate(itemAttachmentsProvider(itemId));
   }
 
   Future<VaultItem> toggleFavorite(VaultItem item) =>

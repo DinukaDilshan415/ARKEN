@@ -1,5 +1,6 @@
 import 'package:arken/features/backup/domain/backup_models.dart';
 import 'package:arken/features/items/domain/attachment.dart';
+import 'package:arken/features/items/domain/item_history.dart';
 import 'package:arken/features/items/domain/item_template.dart';
 import 'package:arken/features/items/domain/vault_item.dart';
 
@@ -60,6 +61,7 @@ abstract final class BackupCodec {
     'mimeType': a.mimeType,
     'size': a.size,
     'createdAt': a.createdAt.toUtc().toIso8601String(),
+    'current': a.isCurrent,
   };
 
   static Attachment attachmentFrom(Map<String, Object?> j) => _guard(
@@ -70,6 +72,32 @@ abstract final class BackupCodec {
       mimeType: j['mimeType']! as String,
       size: j['size']! as int,
       createdAt: DateTime.parse(j['createdAt']! as String),
+      // Format 1 had no history: every file was current.
+      isCurrent: j['current'] as bool? ?? true,
+    ),
+  );
+
+  static Map<String, Object?> history(ItemVersion v) => {
+    'id': v.id,
+    'itemId': v.itemId,
+    'versionNumber': v.versionNumber,
+    'createdAt': v.createdAt.toUtc().toIso8601String(),
+    'changedFields': v.changedFields,
+    'attachmentIds': v.attachmentIds.toList(),
+    'content': v.content.toJson(),
+  };
+
+  static ItemVersion historyFrom(Map<String, Object?> j) => _guard(
+    () => ItemVersion(
+      id: j['id']! as String,
+      itemId: j['itemId']! as String,
+      versionNumber: j['versionNumber']! as int,
+      createdAt: DateTime.parse(j['createdAt']! as String),
+      changedFields: [for (final f in j['changedFields']! as List) f as String],
+      attachmentIds: {for (final a in j['attachmentIds']! as List) a as String},
+      content: ItemContent.fromJson(
+        (j['content']! as Map).cast<String, Object?>(),
+      ),
     ),
   );
 

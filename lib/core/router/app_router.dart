@@ -14,6 +14,8 @@ import 'package:arken/features/backup/presentation/screens/backup_screen.dart';
 import 'package:arken/features/backup/presentation/screens/restore_screen.dart';
 import 'package:arken/features/dashboard/presentation/screens/dashboard_screen.dart';
 import 'package:arken/features/items/presentation/screens/attachment_viewer_screen.dart';
+import 'package:arken/features/items/presentation/screens/item_history_screen.dart';
+import 'package:arken/features/items/presentation/screens/item_version_screen.dart';
 import 'package:arken/features/items/presentation/screens/category_list_screen.dart';
 import 'package:arken/features/items/presentation/screens/item_detail_screen.dart';
 import 'package:arken/features/items/presentation/screens/item_form_screen.dart';
@@ -105,6 +107,17 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         (s) => ItemFormScreen(
           itemId: s.pathParameters['itemId'],
           inCategory: s.uri.queryParameters['in'],
+        ),
+      ),
+      page(
+        '/items/:itemId/history',
+        (s) => ItemHistoryScreen(itemId: s.pathParameters['itemId']!),
+      ),
+      page(
+        '/items/:itemId/history/:versionId',
+        (s) => ItemVersionScreen(
+          itemId: s.pathParameters['itemId']!,
+          versionId: s.pathParameters['versionId']!,
         ),
       ),
       page(

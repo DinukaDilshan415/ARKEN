@@ -37,6 +37,7 @@ final itemRepositoryProvider = Provider<ItemRepository>((ref) {
     templates: ref.watch(templateRepositoryProvider),
     newId: ref.watch(itemIdGeneratorProvider),
     beforePurge: ref.watch(attachmentRepositoryProvider).deleteAllForItem,
+    onAttachmentsOrphaned: ref.watch(attachmentRepositoryProvider).deleteFiles,
   );
   ref.read(vaultControllerProvider.notifier).onSessionEnd(repo.dispose);
   ref.onDispose(repo.dispose);

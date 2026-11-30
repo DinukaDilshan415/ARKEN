@@ -10,13 +10,21 @@ part 'vault_database.g.dart';
 /// The vault's contents (templates and items). SQLCipher-encrypted with a
 /// key derived from the vault key (see `DatabaseKeyDerivation`), so it can
 /// only be opened while the vault is unlocked.
-@DriftDatabase(tables: [TemplatesTable, ItemsTable, AttachmentsTable])
+@DriftDatabase(
+  tables: [
+    TemplatesTable,
+    ItemsTable,
+    AttachmentsTable,
+    ItemHistoryTable,
+    HistoryAttachmentsTable,
+  ],
+)
 class VaultDatabase extends _$VaultDatabase {
   VaultDatabase(super.executor);
 
-  /// 1: templates, items. 2: attachments.
+  /// 1: templates, items. 2: attachments. 3: item history.
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -25,6 +33,23 @@ class VaultDatabase extends _$VaultDatabase {
       if (from < 2) {
         await m.createTable(attachmentsTable);
         await m.createIndex(attachmentsItemId);
+      }
+      if (from < 3) {
+        // A table created above already has the column.
+        if (from >= 2) {
+          await m.addColumn(attachmentsTable, attachmentsTable.isCurrent);
+        }
+        await m.createTable(itemHistoryTable);
+        await m.createTable(historyAttachmentsTable);
+        // Depending on the path, createTable may already add these.
+        await customStatement(
+          'CREATE INDEX IF NOT EXISTS item_history_item_id '
+          'ON item_history (item_id)',
+        );
+        await customStatement(
+          'CREATE INDEX IF NOT EXISTS item_history_attachments_attachment_id '
+          'ON item_history_attachments (attachment_id)',
+        );
       }
     },
     beforeOpen: (details) => seedBuiltInTemplates(),

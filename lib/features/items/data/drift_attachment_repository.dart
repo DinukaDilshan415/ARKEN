@@ -57,7 +57,7 @@ class DriftAttachmentRepository implements AttachmentRepository {
     _ensureUnlocked();
     final rows =
         await (_db.select(_db.attachmentsTable)
-              ..where((t) => t.itemId.equals(itemId))
+              ..where((t) => t.itemId.equals(itemId) & t.isCurrent.equals(true))
               ..orderBy([(t) => OrderingTerm.asc(t.createdAt)]))
             .get();
     final key = _vaultKey;
@@ -80,6 +80,25 @@ class DriftAttachmentRepository implements AttachmentRepository {
   }
 
   @override
+  Future<List<Attachment>> listByIds(Iterable<String> ids) async {
+    _ensureUnlocked();
+    final rows =
+        await (_db.select(_db.attachmentsTable)
+              ..where((t) => t.id.isIn(ids.toSet()))
+              ..orderBy([(t) => OrderingTerm.asc(t.createdAt)]))
+            .get();
+    final key = _vaultKey;
+    return [for (final row in rows) ?_toAttachment(row, key)];
+  }
+
+  @override
+  Future<void> deleteFiles(Iterable<String> attachmentIds) async {
+    for (final id in attachmentIds) {
+      await _deleteQuietly(_fileFor(id));
+    }
+  }
+
+  @override
   Future<Attachment> add({
     required String itemId,
     required String name,
@@ -87,6 +106,7 @@ class DriftAttachmentRepository implements AttachmentRepository {
     void Function(int bytesRead)? onProgress,
     String? id,
     DateTime? createdAt,
+    bool current = true,
   }) async {
     _ensureUnlocked();
     final attachmentId = id ?? _newId();
@@ -152,6 +172,7 @@ class DriftAttachmentRepository implements AttachmentRepository {
               wrappedKey: wrapped.toBytes(),
               meta: meta.toBytes(),
               createdAt: created,
+              isCurrent: Value(current),
             ),
           );
       return Attachment(
@@ -161,6 +182,7 @@ class DriftAttachmentRepository implements AttachmentRepository {
         mimeType: mimeType,
         size: size,
         createdAt: created,
+        isCurrent: current,
       );
     } catch (_) {
       await _deleteQuietly(part);
@@ -231,6 +253,7 @@ class DriftAttachmentRepository implements AttachmentRepository {
         mimeType: json['mimeType']! as String,
         size: json['size']! as int,
         createdAt: row.createdAt,
+        isCurrent: row.isCurrent,
       );
     } on CryptoException {
       return null;

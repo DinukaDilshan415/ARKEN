@@ -175,10 +175,22 @@ void main() {
     test('re-encrypts with a fresh nonce', () async {
       final r = repo();
       final item = await r.create(templateId: 'login', content: gmail);
-      final before = (await db.select(db.itemsTable).getSingle()).payload;
-      await r.update(item, gmail);
-      final after = (await db.select(db.itemsTable).getSingle()).payload;
-      expect(after, isNot(before));
+      final before = EncryptedItem.fromBytes(
+        (await db.select(db.itemsTable).getSingle()).payload,
+      );
+      await r.update(item, gmail.copyWith(favorite: true));
+      final after = EncryptedItem.fromBytes(
+        (await db.select(db.itemsTable).getSingle()).payload,
+      );
+      expect(after.nonce, isNot(before.nonce));
+    });
+
+    test('saving identical content writes nothing', () async {
+      final r = repo();
+      final item = await r.create(templateId: 'login', content: gmail);
+      final same = await r.update(item, gmail);
+      expect(same.revision, 1);
+      expect((await db.select(db.itemsTable).getSingle()).revision, 1);
     });
 
     test('stale revision is rejected', () async {

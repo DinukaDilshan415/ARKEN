@@ -83,11 +83,14 @@ void main() {
     ) async {
       await openApp(tester);
       expect(find.text('Good afternoon'), findsOneWidget);
-      expect(find.text('Your Vault'), findsOneWidget);
-      expect(find.text('4 items'), findsOneWidget);
+      expect(find.text('Your vault'), findsOneWidget);
+      expect(find.text('Protected items'), findsOneWidget);
+      expect(find.text('4'), findsOneWidget);
+      expect(find.text('See all 4'), findsOneWidget);
       // Gmail strong (100) + Facebook weak (20) => 60.
-      expect(find.text('60/100', findRichText: true), findsOneWidget);
-      expect(find.text('1 weak password'), findsOneWidget);
+      expect(find.text('Health 60'), findsOneWidget);
+      expect(find.text('1 to fix'), findsOneWidget);
+      expect(find.text('Never'), findsOneWidget);
       expect(find.text('Vehicle insurance'), findsOneWidget);
       expect(find.text('Expires in 14 days'), findsOneWidget);
       expect(find.bySemanticsLabel('Passwords, 2 items'), findsOneWidget);
@@ -99,17 +102,17 @@ void main() {
     testWidgets('lock button locks the vault', (tester) async {
       await openApp(tester);
       await tapVisible(tester, find.byTooltip('Lock vault'));
-      await pumpUntilFound(tester, find.text('Unlock Vault'));
+      await pumpUntilFound(tester, find.text('Unlock vault'));
       expect(container.read(vaultControllerProvider).isUnlocked, isFalse);
     });
 
     testWidgets('bottom nav switches tabs', (tester) async {
       await openApp(tester);
-      await tapVisible(tester, find.text('Security').last);
+      await tapVisible(tester, find.byTooltip('Security'));
       await pumpUntilFound(tester, find.text('Weak passwords'));
       expect(find.text('Facebook'), findsOneWidget);
 
-      await tapVisible(tester, find.text('Search').last);
+      await tapVisible(tester, find.byTooltip('Search'));
       await pumpUntilFound(tester, find.text('Recently edited'));
       await tester.enterText(find.byType(TextField), 'visa');
       await tester.pump();
@@ -120,7 +123,7 @@ void main() {
       await tester.pump();
       expect(find.text('No matches'), findsOneWidget);
 
-      await tapVisible(tester, find.text('Home').last);
+      await tapVisible(tester, find.byTooltip('Home'));
       await pumpUntilFound(tester, find.text('Categories'));
     });
   });
@@ -129,7 +132,7 @@ void main() {
     testWidgets('lists items with weak badge and filters', (tester) async {
       await openPasswords(tester);
       expect(find.text('Passwords'), findsOneWidget);
-      expect(find.text('2 items'), findsOneWidget);
+      expect(find.bySemanticsLabel('2 items'), findsOneWidget);
       expect(find.text('Gmail'), findsOneWidget);
       expect(find.text('kasun@gmail.com'), findsOneWidget);
       expect(find.text('Facebook'), findsOneWidget);
@@ -238,11 +241,11 @@ void main() {
       await openGmail(tester);
       await tapVisible(tester, find.text('Move to trash'));
       await pumpUntilFound(tester, find.text('“Gmail” moved to trash'));
-      await pumpUntilFound(tester, find.text('1 item'));
+      await pumpUntilFound(tester, find.bySemanticsLabel('1 item'));
       expect(find.text('Gmail'), findsNothing);
 
       await tester.tap(find.text('Undo'));
-      await pumpUntilFound(tester, find.text('2 items'));
+      await pumpUntilFound(tester, find.bySemanticsLabel('2 items'));
       expect(find.text('Gmail'), findsOneWidget);
     });
   });
@@ -275,7 +278,7 @@ void main() {
       await openNewItem(tester);
       await tapVisible(tester, find.text('Card'));
       await tester.enterText(find.byType(TextField).at(3), '13/99'); // expiry
-      await tapVisible(tester, find.text('Save'));
+      await tapVisible(tester, find.text('Save to vault'));
       expect(find.text('Title is required'), findsOneWidget);
       expect(find.text('Card number is required'), findsOneWidget);
       expect(find.text('Use MM/YY'), findsOneWidget);
@@ -295,9 +298,9 @@ void main() {
           .controller!
           .text;
       expect(password, hasLength(16));
-      expect(find.text('Very strong · 16 chars'), findsOneWidget);
+      expect(find.text('Very strong'), findsOneWidget);
 
-      await tapVisible(tester, find.text('Save'));
+      await tapVisible(tester, find.text('Save to vault'));
       await pumpUntilFound(tester, find.text('Move to trash'));
       expect(find.text('GitHub'), findsOneWidget);
 
@@ -320,7 +323,7 @@ void main() {
 
     testWidgets('edit saves changes and keeps the template', (tester) async {
       await openGmail(tester);
-      await tapVisible(tester, find.text('Edit'));
+      await tapVisible(tester, find.byTooltip('Edit'));
       await pumpUntilFound(tester, find.text('Edit item'));
       // No template switching while editing.
       expect(find.text('Card'), findsNothing);
@@ -328,7 +331,7 @@ void main() {
       expect(tester.widget<TextField>(title).controller!.text, 'Gmail');
 
       await tester.enterText(title, 'Gmail (personal)');
-      await tapVisible(tester, find.text('Save'));
+      await tapVisible(tester, find.text('Save to vault'));
       await pumpUntilFound(tester, find.text('Move to trash'));
       expect(find.text('Gmail (personal)'), findsOneWidget);
 
@@ -341,7 +344,7 @@ void main() {
     testWidgets('cancel with changes asks before discarding', (tester) async {
       await openNewItem(tester);
       await tester.enterText(find.byType(TextField).at(0), 'Draft');
-      await tapVisible(tester, find.text('Cancel'));
+      await tapVisible(tester, find.byTooltip('Cancel'));
       await tester.pumpAndSettle();
       expect(find.text('Discard changes?'), findsOneWidget);
       await tester.tap(find.text('Discard'));

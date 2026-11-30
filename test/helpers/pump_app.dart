@@ -81,6 +81,29 @@ bool isButtonEnabled(WidgetTester tester, String label) {
 
 /// Scrolls [finder] into view, then taps it.
 Future<void> tapVisible(WidgetTester tester, Finder finder) async {
+  // Lazily built lists don't create far-away children: scroll to them.
+  if (finder.evaluate().isEmpty) {
+    final views = find.byWidgetPredicate(
+      (w) => w is ScrollView && w.scrollDirection == Axis.vertical,
+    );
+    final count = views.evaluate().length;
+    for (var i = count - 1; i >= 0; i--) {
+      if (finder.evaluate().isNotEmpty) break;
+      final scrollable = find
+          .descendant(of: views.at(i), matching: find.byType(Scrollable))
+          .first;
+      try {
+        await tester.scrollUntilVisible(
+          finder,
+          200,
+          scrollable: scrollable,
+          maxScrolls: 40,
+        );
+      } on StateError {
+        // Not in this list; try the next one.
+      }
+    }
+  }
   await tester.ensureVisible(finder);
   await tester.pump(const Duration(milliseconds: 300));
   await tester.tap(finder);

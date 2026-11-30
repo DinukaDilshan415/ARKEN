@@ -4,13 +4,13 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:arken/core/crypto/crypto.dart';
 import 'package:arken/core/router/app_routes.dart';
-import 'package:arken/core/widgets/auth_layout.dart';
+import 'package:arken/core/theme/arken_status_colors.dart';
+import 'package:arken/core/theme/arken_theme.dart';
 import 'package:arken/core/widgets/password_field.dart';
 import 'package:arken/features/auth/domain/biometric_key_store.dart';
 import 'package:arken/features/auth/presentation/controllers/auth_providers.dart';
 import 'package:arken/features/auth/presentation/controllers/vault_controller.dart';
 import 'package:arken/features/auth/presentation/widgets/brand_header.dart';
-import 'package:arken/core/theme/arken_status_colors.dart';
 
 class UnlockScreen extends ConsumerStatefulWidget {
   const UnlockScreen({super.key});
@@ -112,7 +112,6 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final biometricsEnabled = ref.watch(
       vaultControllerProvider.select((s) => s.biometricsEnabled),
     );
@@ -120,86 +119,240 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
         ref.watch(biometricAvailabilityProvider).value?.kind ??
         BiometricKind.fingerprint;
 
-    return AuthLayout(
-      footer: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            Icons.shield_outlined,
-            size: 18,
-            color: context.colors.onSurfaceVariant,
+    final form = _UnlockForm(
+      password: _password,
+      busy: _busy,
+      error: _error,
+      biometricsEnabled: biometricsEnabled,
+      kind: kind,
+      onChanged: () {
+        if (_error != null) setState(() => _error = null);
+      },
+      onUnlock: _unlockWithPassword,
+      onBiometrics: _unlockWithBiometrics,
+      onRecover: () => context.go(AppRoutes.recover),
+      onRestore: _explainRestore,
+    );
+
+    if (MediaQuery.sizeOf(context).width >= 800) {
+      // Desktop: hero card on the left, form on the right.
+      return Scaffold(
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Row(
+              children: [
+                const Expanded(
+                  child: SingleChildScrollView(
+                    child: BrandHeader(bottomOnly: false),
+                  ),
+                ),
+                Expanded(
+                  child: Center(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.all(32),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 440),
+                        child: form.copyWith(expand: false),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(width: 10),
-          Flexible(
-            child: Text(
-              'Encrypted · stored only on this device',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: context.colors.onSurfaceVariant,
+        ),
+      );
+    }
+
+    // Phone: hero panel on top, form below; footer pinned when it fits.
+    return Scaffold(
+      body: LayoutBuilder(
+        builder: (context, constraints) => SingleChildScrollView(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: constraints.maxHeight),
+            child: IntrinsicHeight(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const BrandHeader(),
+                  Expanded(
+                    child: SafeArea(
+                      top: false,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(24, 32, 24, 16),
+                        child: form,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
-        ],
+        ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const SizedBox(height: 56),
-          const BrandHeader(),
-          const Spacer(),
-          const SizedBox(height: 48),
-          PasswordField(
-            label: 'Master password',
-            controller: _password,
-            showLockIcon: true,
-            showVisibilityToggle: true,
-            autofocus: !biometricsEnabled,
-            enabled: !_busy,
-            errorText: _error,
-            onChanged: (_) {
-              if (_error != null) setState(() => _error = null);
-            },
-            onSubmitted: (_) => _unlockWithPassword(),
+    );
+  }
+}
+
+/// "Welcome back", the password field, Unlock + fingerprint buttons,
+/// recovery / restore links and the on-device note.
+class _UnlockForm extends StatelessWidget {
+  const _UnlockForm({
+    required this.password,
+    required this.busy,
+    required this.error,
+    required this.biometricsEnabled,
+    required this.kind,
+    required this.onChanged,
+    required this.onUnlock,
+    required this.onBiometrics,
+    required this.onRecover,
+    required this.onRestore,
+    this.expand = true,
+  });
+
+  /// Push the links to the bottom (phone). Off inside desktop scrolling.
+  final bool expand;
+  final TextEditingController password;
+  final bool busy;
+  final String? error;
+  final bool biometricsEnabled;
+  final BiometricKind kind;
+  final VoidCallback onChanged;
+  final VoidCallback onUnlock;
+  final VoidCallback onBiometrics;
+  final VoidCallback onRecover;
+  final VoidCallback onRestore;
+
+  _UnlockForm copyWith({required bool expand}) => _UnlockForm(
+    password: password,
+    busy: busy,
+    error: error,
+    biometricsEnabled: biometricsEnabled,
+    kind: kind,
+    onChanged: onChanged,
+    onUnlock: onUnlock,
+    onBiometrics: onBiometrics,
+    onRecover: onRecover,
+    onRestore: onRestore,
+    expand: expand,
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = context.colors.onSurfaceVariant;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'Welcome back',
+          style: theme.textTheme.headlineMedium?.copyWith(
+            fontWeight: FontWeight.w800,
           ),
-          const SizedBox(height: 20),
-          FilledButton(
-            onPressed: _busy ? null : _unlockWithPassword,
-            child: _busy
-                ? const SizedBox.square(
-                    dimension: 22,
-                    child: CircularProgressIndicator(strokeWidth: 2.5),
-                  )
-                : const Text('Unlock Vault'),
-          ),
-          if (biometricsEnabled) ...[
-            const SizedBox(height: 20),
-            OutlinedButton.icon(
-              onPressed: _busy ? null : _unlockWithBiometrics,
-              icon: Icon(
-                kind == BiometricKind.face
-                    ? Icons.face_retouching_natural
-                    : Icons.fingerprint,
-                color: context.colors.secondary,
+        ),
+        const SizedBox(height: 6),
+        Text(
+          'Enter your master password to open your vault.',
+          style: theme.textTheme.bodyLarge?.copyWith(color: muted),
+        ),
+        const SizedBox(height: 24),
+        PasswordField(
+          label: 'Master password',
+          showLabel: false,
+          controller: password,
+          showVisibilityToggle: true,
+          autofocus: !biometricsEnabled,
+          enabled: !busy,
+          errorText: error,
+          onChanged: (_) => onChanged(),
+          onSubmitted: (_) => onUnlock(),
+        ),
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            Expanded(
+              child: FilledButton(
+                onPressed: busy ? null : onUnlock,
+                child: busy
+                    ? const SizedBox.square(
+                        dimension: 22,
+                        child: CircularProgressIndicator(strokeWidth: 2.5),
+                      )
+                    : const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(child: Text('Unlock vault')),
+                          SizedBox(width: 10),
+                          Icon(Icons.arrow_forward_rounded),
+                        ],
+                      ),
               ),
-              label: Text('Unlock with ${kind.label}'),
             ),
-          ],
-          const SizedBox(height: 16),
-          // Wrap (not Row) so large text sizes stack instead of overflowing.
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            children: [
-              TextButton(
-                onPressed: _busy ? null : () => context.go(AppRoutes.recover),
-                child: const Text('Forgot password?'),
-              ),
-              TextButton(
-                onPressed: _busy ? null : _explainRestore,
-                child: const Text('Restore from backup'),
+            if (biometricsEnabled) ...[
+              const SizedBox(width: 12),
+              IconButton(
+                tooltip: 'Unlock with ${kind.label}',
+                onPressed: busy ? null : onBiometrics,
+                style: IconButton.styleFrom(
+                  backgroundColor: context.brand.hero,
+                  foregroundColor: context.brand.heroHighlight,
+                  fixedSize: const Size.square(ArkenTheme.controlHeight),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: context.shapes.iconButton(
+                      ArkenTheme.controlHeight,
+                    ),
+                  ),
+                ),
+                icon: Icon(
+                  kind == BiometricKind.face
+                      ? Icons.face_retouching_natural
+                      : Icons.fingerprint,
+                  size: 28,
+                ),
               ),
             ],
-          ),
-        ],
-      ),
+          ],
+        ),
+        if (expand) const Spacer(),
+        const SizedBox(height: 32),
+        // Wrap (not Row) so large text sizes stack instead of overflowing.
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          children: [
+            TextButton(
+              onPressed: busy ? null : onRecover,
+              child: const Text(
+                'Use Recovery Kit',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
+            ),
+            TextButton(
+              onPressed: busy ? null : onRestore,
+              child: const Text(
+                'Restore backup',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.verified_user_outlined, size: 18, color: muted),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                'Stored only on this device · never uploaded',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyMedium?.copyWith(color: muted),
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

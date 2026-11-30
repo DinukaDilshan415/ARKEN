@@ -148,7 +148,7 @@ void main() {
         (w) => w is TextField && w.controller?.text == 'Gmail',
       );
       await tester.enterText(title, 'Gmail (work)');
-      await tapVisible(tester, find.text('Save'));
+      await tapVisible(tester, find.text('Save to vault'));
       await pumpUntilFound(tester, find.text('Move to trash'));
       expect(location(), startsWith('/items/'));
       expect(inList('Gmail (work)'), findsOneWidget);
@@ -162,7 +162,7 @@ void main() {
       await pumpUntilFound(tester, find.text('Edit'));
       await tapVisible(tester, find.text('Edit'));
       await pumpUntilFound(tester, find.text('Edit item'));
-      await tapVisible(tester, find.text('Cancel'));
+      await tapVisible(tester, find.byTooltip('Cancel'));
       await pumpUntilFound(tester, find.text('Move to trash'));
       expect(find.text('Login · Passwords'), findsOneWidget);
     });
@@ -202,7 +202,7 @@ void main() {
         find.textContaining('vault health', findRichText: true),
       );
       await tapVisible(tester, sidebarEntry('Lock vault'));
-      await pumpUntilFound(tester, find.text('Unlock Vault'));
+      await pumpUntilFound(tester, find.text('Unlock vault'));
       expect(container.read(vaultControllerProvider).isUnlocked, isFalse);
     });
 

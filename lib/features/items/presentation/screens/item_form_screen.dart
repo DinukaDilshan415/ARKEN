@@ -5,7 +5,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:arken/core/crypto/crypto.dart';
 import 'package:arken/core/router/app_routes.dart';
 import 'package:arken/core/router/navigation.dart';
+import 'package:arken/core/widgets/form_card.dart';
 import 'package:arken/core/widgets/page_header.dart';
+import 'package:arken/core/widgets/square_icon_button.dart';
 import 'package:arken/core/widgets/toasts.dart';
 import 'package:arken/features/items/data/attachment_picker.dart';
 import 'package:arken/features/items/domain/attachment.dart';
@@ -243,23 +245,46 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
         if (!didPop) _cancel(template);
       },
       child: Scaffold(
+        bottomNavigationBar: SafeArea(
+          child: Center(
+            heightFactor: 1,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 680),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                child: FilledButton(
+                  onPressed: _saving ? null : () => _save(template),
+                  child: _saving
+                      ? const SizedBox.square(
+                          dimension: 22,
+                          child: CircularProgressIndicator(strokeWidth: 2.5),
+                        )
+                      : const Text('Save to vault'),
+                ),
+              ),
+            ),
+          ),
+        ),
         body: PageBody(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _Header(
                 title: widget.isEditing ? 'Edit item' : 'New item',
-                saving: _saving,
                 onCancel: () => _cancel(template),
-                onSave: () => _save(template),
               ),
-              if (!widget.isEditing)
-                _TemplateChips(
-                  templates: templates,
-                  selectedId: template.id,
-                  onSelected: (id) => setState(() => _templateId = id),
+              Expanded(
+                child: _form(
+                  template,
+                  chooser: widget.isEditing
+                      ? null
+                      : _TemplateGrid(
+                          templates: templates,
+                          selectedId: template.id,
+                          onSelected: (id) => setState(() => _templateId = id),
+                        ),
                 ),
-              Expanded(child: _form(template)),
+              ),
             ],
           ),
         ),
@@ -281,50 +306,57 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
     );
   }
 
-  Widget _form(ItemTemplate template) {
+  Widget _form(ItemTemplate template, {Widget? chooser}) {
     final generator = ref.read(passwordGeneratorProvider);
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
       children: [
-        const FormFieldLabel('Title *'),
-        TextField(
-          controller: _title,
-          textCapitalization: TextCapitalization.sentences,
-          style: Theme.of(context).textTheme.titleMedium,
-          onChanged: (_) => setState(() {}),
-          decoration: InputDecoration(
-            errorText: _submitted && _title.text.trim().isEmpty
-                ? 'Title is required'
-                : null,
-          ),
+        if (chooser != null) ...[chooser, const SizedBox(height: 18)],
+        FormCard(
+          children: [
+            const FormFieldLabel('Title *'),
+            TextField(
+              controller: _title,
+              textCapitalization: TextCapitalization.sentences,
+              style: Theme.of(context).textTheme.titleMedium,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                errorText: _submitted && _title.text.trim().isEmpty
+                    ? 'Title is required'
+                    : null,
+              ),
+            ),
+            const SizedBox(height: 18),
+            for (final field in template.fields)
+              TemplateFieldInput(
+                // Template id in the key so switching templates resets state.
+                key: ValueKey('${template.id}/${field.key}'),
+                field: field,
+                controller: _controllerFor(field.key),
+                errorText: _submitted
+                    ? TemplateFieldInput.validate(
+                        field,
+                        _controllerFor(field.key).text,
+                      )
+                    : null,
+                onGenerate: field.type.isGeneratable
+                    ? generator.generate
+                    : null,
+              ),
+            const FormFieldLabel('Notes'),
+            TextField(
+              controller: _notes,
+              minLines: 2,
+              maxLines: 8,
+              textCapitalization: TextCapitalization.sentences,
+              style: Theme.of(context).textTheme.titleMedium,
+              decoration: const InputDecoration(
+                hintText: 'Anything else to remember',
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 18),
-        for (final field in template.fields)
-          TemplateFieldInput(
-            // Template id in the key so switching templates resets state.
-            key: ValueKey('${template.id}/${field.key}'),
-            field: field,
-            controller: _controllerFor(field.key),
-            errorText: _submitted
-                ? TemplateFieldInput.validate(
-                    field,
-                    _controllerFor(field.key).text,
-                  )
-                : null,
-            onGenerate: field.type.isGeneratable ? generator.generate : null,
-          ),
-        const FormFieldLabel('Notes'),
-        TextField(
-          controller: _notes,
-          minLines: 2,
-          maxLines: 8,
-          textCapitalization: TextCapitalization.sentences,
-          style: Theme.of(context).textTheme.titleMedium,
-          decoration: const InputDecoration(
-            hintText: 'Anything else to remember',
-          ),
-        ),
-        const SizedBox(height: 20),
         AttachButton(onPressed: _pickAttachments),
         for (final (i, f) in _pending.indexed)
           AttachmentTile(
@@ -352,52 +384,31 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
 }
 
 class _Header extends StatelessWidget {
-  const _Header({
-    required this.title,
-    required this.saving,
-    required this.onCancel,
-    required this.onSave,
-  });
+  const _Header({required this.title, required this.onCancel});
 
   final String title;
-  final bool saving;
   final VoidCallback onCancel;
-  final VoidCallback onSave;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 16, 20, 8),
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
       child: Row(
         children: [
-          TextButton(
-            style: TextButton.styleFrom(
-              foregroundColor: context.colors.onSurfaceVariant,
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-            ),
+          SquareIconButton(
+            icon: Icons.close_rounded,
+            tooltip: 'Cancel',
+            bordered: true,
+            size: 52,
             onPressed: onCancel,
-            child: const Text('Cancel'),
           ),
+          const SizedBox(width: 16),
           Expanded(
             child: Text(
               title,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.titleLarge
-                  ?.copyWith(fontWeight: FontWeight.w700),
+              style: Theme.of(context).textTheme.headlineMedium
+                  ?.copyWith(fontWeight: FontWeight.w800),
             ),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              minimumSize: const Size(88, 48),
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-            ),
-            onPressed: saving ? null : onSave,
-            child: saving
-                ? const SizedBox.square(
-                    dimension: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2.5),
-                  )
-                : const Text('Save'),
           ),
         ],
       ),
@@ -405,8 +416,9 @@ class _Header extends StatelessWidget {
   }
 }
 
-class _TemplateChips extends StatelessWidget {
-  const _TemplateChips({
+/// Grid of templates to start from; the selected one is a dark pill.
+class _TemplateGrid extends StatelessWidget {
+  const _TemplateGrid({
     required this.templates,
     required this.selectedId,
     required this.onSelected,
@@ -418,23 +430,67 @@ class _TemplateChips extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
-      child: Row(
-        children: [
-          for (final t in templates)
-            Padding(
-              padding: const EdgeInsets.only(right: 10),
-              child: ChoiceChip(
-                label: Text(t.name),
-                selected: t.id == selectedId,
-                showCheckmark: false,
-                onSelected: (_) => onSelected(t.id),
+    final theme = Theme.of(context);
+    final brand = context.brand;
+    final c = context.colors;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const gap = 10.0;
+        final columns = constraints.maxWidth >= 560 ? 4 : 3;
+        final width = (constraints.maxWidth - gap * (columns - 1)) / columns;
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          children: [
+            for (final t in templates)
+              SizedBox(
+                width: width,
+                child: Semantics(
+                  button: true,
+                  selected: t.id == selectedId,
+                  child: Material(
+                    color: t.id == selectedId ? brand.hero : c.surfaceContainer,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(
+                        context.shapes.cardRadius,
+                      ),
+                      side: t.id == selectedId
+                          ? BorderSide.none
+                          : BorderSide(color: c.outlineVariant),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () => onSelected(t.id),
+                      child: SizedBox(
+                        height: 52,
+                        child: Center(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                t.name,
+                                maxLines: 1,
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  color: t.id == selectedId
+                                      ? brand.onHero
+                                      : c.onSurface,
+                                  fontWeight: t.id == selectedId
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               ),
-            ),
-        ],
-      ),
+          ],
+        );
+      },
     );
   }
 }

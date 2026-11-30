@@ -15,7 +15,7 @@ void showSuccessToast(
     ..showSnackBar(
       SnackBar(
         backgroundColor: context.colors.inverseSurface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        shape: RoundedRectangleBorder(borderRadius: context.shapes.card),
         action: action,
         content: Row(
           children: [

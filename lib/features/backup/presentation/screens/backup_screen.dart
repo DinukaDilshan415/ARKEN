@@ -247,7 +247,11 @@ class _LastBackupCard extends ConsumerWidget {
     final now = ref.watch(clockProvider)();
     final stats = ref.watch(backupStatsProvider).value;
 
+    final brand = context.brand;
     return BackupCard(
+      color: brand.hero,
+      borderColor: brand.hero,
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -257,19 +261,27 @@ class _LastBackupCard extends ConsumerWidget {
                 child: Text(
                   'Last backup',
                   style: theme.textTheme.bodyLarge?.copyWith(
-                    color: context.colors.onSurfaceVariant,
+                    color: brand.heroMuted,
                   ),
                 ),
               ),
               if (last == null)
-                const StatusBadge(text: 'Never')
+                StatusBadge(
+                  text: 'Never',
+                  color: brand.heroHighlight,
+                  background: brand.heroTile,
+                )
               else if (now.difference(last).inDays >= 7)
-                StatusBadge(text: formatDaysAgo(last, now))
+                StatusBadge(
+                  text: formatDaysAgo(last, now),
+                  color: brand.heroHighlight,
+                  background: brand.heroTile,
+                )
               else
                 StatusBadge(
                   text: formatDaysAgo(last, now),
-                  color: context.status.success,
-                  background: context.status.successContainer,
+                  color: brand.heroAccent,
+                  background: brand.heroTile,
                 ),
             ],
           ),
@@ -280,6 +292,7 @@ class _LastBackupCard extends ConsumerWidget {
                 child: StatTile(
                   value: '${stats?.items ?? '–'}',
                   label: 'items',
+                  onHero: true,
                 ),
               ),
               const SizedBox(width: 10),
@@ -287,6 +300,7 @@ class _LastBackupCard extends ConsumerWidget {
                 child: StatTile(
                   value: '${stats?.files ?? '–'}',
                   label: 'files',
+                  onHero: true,
                 ),
               ),
               const SizedBox(width: 10),
@@ -294,9 +308,27 @@ class _LastBackupCard extends ConsumerWidget {
                 child: StatTile(
                   value: stats == null ? '–' : formatBytes(stats.bytes),
                   label: 'size',
+                  onHero: true,
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: 16),
+          Text.rich(
+            TextSpan(
+              text: 'Saved as one encrypted ',
+              children: [
+                TextSpan(
+                  text: '.arken',
+                  style: TextStyle(
+                    color: brand.heroAccent,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const TextSpan(text: ' file you control.'),
+              ],
+            ),
+            style: theme.textTheme.bodyMedium?.copyWith(color: brand.heroMuted),
           ),
         ],
       ),

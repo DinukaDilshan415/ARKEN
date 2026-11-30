@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
-/// ARKEN dark palette (the default theme, the native splash and the brand
-/// mark). Screens never use these directly: read
-/// `Theme.of(context).colorScheme` or `context.status` instead, so both
-/// themes work. Only `lib/core/theme`, the logo and the icon artwork may.
+/// Brand constants for the native splash, the app icon artwork and the
+/// logo's default colours (Midnight Blue, dark). Screens never use these:
+/// themes come from `ArkenPalettes` via `ArkenTheme.build`, and widgets read
+/// `colorScheme`, `context.status`, `context.brand` and `context.shapes`.
 abstract final class ArkenColors {
   /// Deep Black – app background.
   static const Color background = Color(0xFF0B0F14);
@@ -41,14 +41,4 @@ abstract final class ArkenColors {
   /// Warning banner background and border.
   static const Color warningSurface = Color(0xFF1C1912);
   static const Color warningBorder = Color(0xFF3F3517);
-}
-
-/// ARKEN light palette.
-abstract final class ArkenLightColors {
-  static const Color background = Color(0xFFF8FAFC);
-  static const Color surface = Color(0xFFFFFFFF);
-  static const Color border = Color(0xFFE2E8F0);
-  static const Color text = Color(0xFF111827);
-  static const Color mutedText = Color(0xFF475569);
-  static const Color link = Color(0xFF1D4ED8);
 }

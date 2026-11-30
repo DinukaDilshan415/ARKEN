@@ -37,7 +37,7 @@ class SquareIconButton extends StatelessWidget {
         fixedSize: Size.square(size),
         minimumSize: Size.square(size),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(size * 0.28),
+          borderRadius: context.shapes.iconButton(size),
           side: bordered
               ? BorderSide(color: context.colors.outlineVariant)
               : BorderSide.none,

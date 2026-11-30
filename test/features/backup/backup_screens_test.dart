@@ -67,6 +67,11 @@ void main() {
       expect(find.text('0'), findsOneWidget); // files
       expect(find.text('My master password'), findsOneWidget);
       expect(find.text('A separate backup password'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.textContaining('not even ARKEN'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.textContaining('not even ARKEN'), findsOneWidget);
       expect(find.text('Create encrypted backup'), findsOneWidget);
       expect(find.text('Restore from a .arken file'), findsOneWidget);
@@ -242,8 +247,8 @@ void main() {
     await pumpUntilFound(tester, find.text('Restore backup'));
 
     container.read(vaultControllerProvider.notifier).lock();
-    await pumpUntilFound(tester, find.text('Unlock Vault'));
-    await tapVisible(tester, find.text('Restore from backup'));
+    await pumpUntilFound(tester, find.text('Unlock vault'));
+    await tapVisible(tester, find.text('Restore backup'));
     await pumpUntilFound(
       tester,
       find.textContaining('Unlock your vault first'),

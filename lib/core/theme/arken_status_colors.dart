@@ -1,5 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'arken_brand_colors.dart';
+import 'arken_palettes.dart';
+import 'arken_shapes.dart';
+import 'arken_theme.dart';
+
 /// Status colours that [ColorScheme] has no roles for (success, caution,
 /// warning). Everything else comes from the scheme.
 @immutable
@@ -31,7 +36,15 @@ class ArkenStatusColors extends ThemeExtension<ArkenStatusColors> {
   final Color warningContainer;
   final Color warningBorder;
 
-  static const dark = ArkenStatusColors(
+  static ArkenStatusColors of(ArkenPalette palette, Brightness brightness) {
+    final dark = brightness == Brightness.dark;
+    return switch (palette) {
+      ArkenPalette.midnightBlue => dark ? midnightDark : midnightLight,
+      ArkenPalette.emeraldVault => dark ? emeraldDark : emeraldLight,
+    };
+  }
+
+  static const midnightDark = ArkenStatusColors(
     success: Color(0xFF34D399),
     successContainer: Color(0xFF0F2119),
     successBorder: Color(0xFF1E5B3E),
@@ -42,9 +55,9 @@ class ArkenStatusColors extends ThemeExtension<ArkenStatusColors> {
     warningBorder: Color(0xFF3F3517),
   );
 
-  /// Darker shades than [dark]: the same hues on white must stay readable
-  /// (≥ 4.5:1 for text).
-  static const light = ArkenStatusColors(
+  /// Darker shades than the dark variants: the same hues on white must stay
+  /// readable (≥ 4.5:1 for text).
+  static const midnightLight = ArkenStatusColors(
     success: Color(0xFF047857),
     successContainer: Color(0xFFECFDF5),
     successBorder: Color(0xFFA7F3D0),
@@ -53,6 +66,29 @@ class ArkenStatusColors extends ThemeExtension<ArkenStatusColors> {
     warning: Color(0xFF92400E),
     warningContainer: Color(0xFFFFFBEB),
     warningBorder: Color(0xFFFDE68A),
+  );
+
+  /// Emerald Vault: success is the palette's teal, warnings a warm amber.
+  static const emeraldDark = ArkenStatusColors(
+    success: Color(0xFF5EEAD4),
+    successContainer: Color(0xFF0F2A26),
+    successBorder: Color(0xFF1D4F47),
+    successOnInverse: Color(0xFF0F766E),
+    caution: Color(0xFFE0A33A),
+    warning: Color(0xFFF2C46B),
+    warningContainer: Color(0xFF1F1B12),
+    warningBorder: Color(0xFF433722),
+  );
+
+  static const emeraldLight = ArkenStatusColors(
+    success: Color(0xFF0F766E),
+    successContainer: Color(0xFFE1F0EC),
+    successBorder: Color(0xFFB7DCD3),
+    successOnInverse: Color(0xFF5EEAD4),
+    caution: Color(0xFFA16207),
+    warning: Color(0xFF7C4A03),
+    warningContainer: Color(0xFFFBF0DC),
+    warningBorder: Color(0xFFF1DDB5),
   );
 
   @override
@@ -93,10 +129,19 @@ class ArkenStatusColors extends ThemeExtension<ArkenStatusColors> {
   }
 }
 
-/// Shorthands: `context.colors.onSurface`, `context.status.success`.
+/// Shorthands: `context.colors.onSurface`, `context.status.success`,
+/// `context.brand.hero`, `context.shapes.card`.
 extension ArkenThemeContext on BuildContext {
   ColorScheme get colors => Theme.of(this).colorScheme;
 
   ArkenStatusColors get status =>
-      Theme.of(this).extension<ArkenStatusColors>() ?? ArkenStatusColors.dark;
+      Theme.of(this).extension<ArkenStatusColors>() ??
+      ArkenStatusColors.midnightDark;
+
+  ArkenBrandColors get brand =>
+      Theme.of(this).extension<ArkenBrandColors>() ??
+      ArkenTheme.brandFor(ArkenPalette.midnightBlue, Theme.of(this).brightness);
+
+  ArkenShapes get shapes =>
+      Theme.of(this).extension<ArkenShapes>() ?? ArkenShapes.midnight;
 }

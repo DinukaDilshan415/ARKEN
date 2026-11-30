@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:arken/core/theme/arken_status_colors.dart';
 
-/// Amber callout for irreversible consequences.
+/// Warm callout for irreversible consequences.
 class WarningBanner extends StatelessWidget {
   const WarningBanner({super.key, required this.message});
 
@@ -13,8 +13,7 @@ class WarningBanner extends StatelessWidget {
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: context.status.warningContainer,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: context.status.warningBorder),
+        borderRadius: BorderRadius.circular(context.shapes.cardRadius + 4),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,

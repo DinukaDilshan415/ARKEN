@@ -14,8 +14,10 @@ Future<AutoLockDelay?> showAutoLockSheet(
     showDragHandle: true,
     // Taller than the default 9/16 cap when needed; scrolls beyond that.
     isScrollControlled: true,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(
+        top: Radius.circular(context.shapes.cardRadius),
+      ),
     ),
     builder: (context) {
       final theme = Theme.of(context);

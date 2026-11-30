@@ -1,44 +1,49 @@
 import 'package:material_ui/material_ui.dart';
+
 import 'package:arken/core/theme/arken_status_colors.dart';
 
-/// A checklist line: green check when [met], muted dot otherwise.
-class RequirementRow extends StatelessWidget {
-  const RequirementRow({super.key, required this.label, required this.met});
+/// A password requirement as a pill: tinted with a check when [met],
+/// outlined and muted otherwise.
+class RequirementChip extends StatelessWidget {
+  const RequirementChip({super.key, required this.label, required this.met});
 
   final String label;
   final bool met;
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
+    final s = context.status;
+    final color = met ? s.success : c.onSurfaceVariant;
     return Semantics(
       label: '$label: ${met ? 'met' : 'not met'}',
       excludeSemantics: true,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        child: Row(
-          children: [
-            SizedBox(
-              width: 24,
-              child: met
-                  ? Icon(
-                      Icons.check_rounded,
-                      color: context.status.success,
-                      size: 22,
-                    )
-                  : Icon(
-                      Icons.circle,
-                      color: context.colors.outlineVariant,
-                      size: 10,
-                    ),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: ShapeDecoration(
+          color: met ? s.successContainer : c.surfaceContainer,
+          shape: StadiumBorder(
+            side: BorderSide(
+              color: met ? s.successContainer : c.outlineVariant,
             ),
-            const SizedBox(width: 16),
-            Expanded(
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              met ? Icons.check_rounded : Icons.circle_outlined,
+              size: met ? 18 : 14,
+              color: color,
+            ),
+            const SizedBox(width: 8),
+            Flexible(
               child: Text(
                 label,
-                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                  color: met
-                      ? context.colors.onSurface
-                      : context.colors.onSurfaceVariant,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: met ? s.success : c.onSurfaceVariant,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ),

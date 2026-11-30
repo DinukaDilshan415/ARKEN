@@ -25,7 +25,7 @@ void main() {
   Future<void> openSettings(WidgetTester tester) async {
     await pumpArkenApp(tester, env, container: container);
     await pumpUntilFound(tester, find.text('Categories'));
-    await tapVisible(tester, find.text('Settings').last);
+    await tapVisible(tester, find.byTooltip('Settings'));
     await pumpUntilFound(tester, find.text('Auto-lock'));
   }
 
@@ -119,7 +119,7 @@ void main() {
     await openSettings(tester);
     await tester.scrollUntilVisible(find.text('Lock vault now'), 200);
     await tapVisible(tester, find.text('Lock vault now'));
-    await pumpUntilFound(tester, find.text('Unlock Vault'));
+    await pumpUntilFound(tester, find.text('Unlock vault'));
     expect(container.read(vaultControllerProvider).isUnlocked, isFalse);
   });
 

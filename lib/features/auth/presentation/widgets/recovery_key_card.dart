@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'package:arken/core/theme/arken_theme.dart';
+import 'package:arken/core/widgets/arken_logo.dart';
 import 'package:arken/core/theme/arken_status_colors.dart';
 
 /// Card showing the recovery key as a grid of 4-character groups, plus
@@ -11,7 +12,11 @@ class RecoveryKeyCard extends StatelessWidget {
     required this.displayKey,
     required this.onSavePdf,
     required this.onPrint,
+    this.createdLabel = '',
   });
+
+  /// "Created 29 Nov 2026 · keep private".
+  final String createdLabel;
 
   /// Dash-separated key, e.g. `7KQ4-M2XP-...`.
   final String displayKey;
@@ -24,30 +29,46 @@ class RecoveryKeyCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final groups = displayKey.split('-');
-    return Container(
-      padding: const EdgeInsets.all(20),
+    final card = Container(
+      padding: const EdgeInsets.fromLTRB(22, 22, 22, 20),
       decoration: BoxDecoration(
-        color: context.colors.surfaceContainer,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: context.colors.outlineVariant),
+        // Dark hero card in every palette, like a printed key card.
+        color: context.brand.hero,
+        borderRadius: BorderRadius.circular(context.shapes.cardRadius + 6),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              Icon(
-                Icons.key_rounded,
-                color: context.colors.secondary,
-                size: 22,
+              const ArkenLogo(size: 22, onHero: true),
+              const SizedBox(width: 12),
+              // Both labels shrink on narrow cards instead of overflowing.
+              Flexible(
+                child: Text(
+                  'ARKEN',
+                  maxLines: 1,
+                  overflow: TextOverflow.fade,
+                  softWrap: false,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: context.brand.onHero,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 4,
+                  ),
+                ),
               ),
               const SizedBox(width: 12),
-              Text(
-                'RECOVERY KEY',
-                style: theme.textTheme.titleSmall?.copyWith(
-                  color: context.colors.secondary,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 2,
+              Expanded(
+                child: Text(
+                  'RECOVERY KEY',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.end,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    color: context.brand.heroHighlight,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 2,
+                  ),
                 ),
               ),
             ],
@@ -78,28 +99,41 @@ class RecoveryKeyCard extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              Expanded(
-                child: _CardAction(
-                  icon: Icons.download_rounded,
-                  label: 'Save PDF',
-                  onPressed: onSavePdf,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _CardAction(
-                  icon: Icons.print_outlined,
-                  label: 'Print',
-                  onPressed: onPrint,
-                ),
-              ),
-            ],
+          const SizedBox(height: 18),
+          Text(
+            createdLabel,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: context.brand.heroMuted,
+            ),
           ),
         ],
       ),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        card,
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            Expanded(
+              child: _CardAction(
+                icon: Icons.download_rounded,
+                label: 'Save PDF',
+                onPressed: onSavePdf,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: _CardAction(
+                icon: Icons.print_outlined,
+                label: 'Print',
+                onPressed: onPrint,
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }
@@ -115,13 +149,13 @@ class _KeyGroup extends StatelessWidget {
       height: 40,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: context.colors.surface,
-        borderRadius: BorderRadius.circular(10),
+        color: context.brand.heroTile,
+        borderRadius: context.shapes.small,
       ),
       child: Text(
         text,
         style: ArkenTheme.mono.copyWith(
-          color: context.colors.onSurface,
+          color: context.brand.onHero,
           fontSize: 17,
         ),
       ),
@@ -144,12 +178,8 @@ class _CardAction extends StatelessWidget {
   Widget build(BuildContext context) {
     return OutlinedButton.icon(
       onPressed: onPressed,
-      style: OutlinedButton.styleFrom(
-        backgroundColor: context.colors.surface,
-        minimumSize: const Size.fromHeight(44),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      ),
-      icon: Icon(icon, size: 20),
+      style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+      icon: Icon(icon, size: 22, color: context.colors.secondary),
       label: Text(label),
     );
   }

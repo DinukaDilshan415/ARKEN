@@ -37,7 +37,7 @@ class AttachmentTile extends StatelessWidget {
               height: 40,
               decoration: BoxDecoration(
                 color: context.colors.surface,
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: context.shapes.small,
               ),
               child: Icon(
                 isPdf ? Icons.picture_as_pdf_outlined : Icons.image_outlined,

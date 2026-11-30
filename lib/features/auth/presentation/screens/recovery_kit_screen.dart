@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:arken/core/router/app_routes.dart';
+import 'package:arken/core/utils/date_format.dart';
+import 'package:arken/core/widgets/arrow_label.dart';
 import 'package:arken/core/widgets/auth_layout.dart';
 import 'package:arken/core/widgets/step_header.dart';
 import 'package:arken/features/auth/presentation/controllers/vault_setup_controller.dart';
@@ -66,30 +68,32 @@ class _RecoveryKitScreenState extends ConsumerState<RecoveryKitScreen> {
                 dimension: 22,
                 child: CircularProgressIndicator(strokeWidth: 2.5),
               )
-            : const Text('Continue to set up fingerprint'),
+            : const ArrowLabel('Set up fingerprint'),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           StepHeader(step: 2, totalSteps: 3, onBack: _busy ? null : _back),
-          const SizedBox(height: 40),
+          const SizedBox(height: 28),
           const FlowTitle(
-            title: 'Save your Recovery Kit',
+            title: 'Your Recovery Kit',
             description:
-                'If you forget your master password, this key is the only '
-                'way back into your vault. Print it or write it down and keep '
-                'it somewhere safe — not on this device.',
+                'Keep this key off your phone — printed, or written down '
+                "somewhere safe. It's the only way to open your vault if you "
+                'forget your password.',
           ),
-          const SizedBox(height: 32),
+          const SizedBox(height: 24),
           RecoveryKeyCard(
             displayKey: setup.recoveryKey.toDisplayString(),
+            createdLabel:
+                'Created ${formatDate(DateTime.now())} · keep private',
             onSavePdf: _notYetAvailable,
             onPrint: _notYetAvailable,
           ),
           const SizedBox(height: 28),
           MergeSemantics(
             child: InkWell(
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: context.shapes.small,
               onTap: _busy
                   ? null
                   : () => setState(() => _confirmed = !_confirmed),
@@ -107,8 +111,8 @@ class _RecoveryKitScreenState extends ConsumerState<RecoveryKitScreen> {
                     child: Padding(
                       padding: const EdgeInsets.only(top: 10),
                       child: Text(
-                        "I've saved my Recovery Kit in a safe place. I "
-                        "understand ARKEN can't recover my vault without it.",
+                        "I've saved my Recovery Kit. I understand ARKEN "
+                        "can't recover my vault without it.",
                         style: theme.textTheme.bodyLarge?.copyWith(
                           color: context.colors.onSurface.withValues(
                             alpha: 0.9,

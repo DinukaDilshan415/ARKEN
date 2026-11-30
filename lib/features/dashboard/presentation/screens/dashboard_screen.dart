@@ -6,12 +6,11 @@ import 'package:arken/core/router/app_routes.dart';
 import 'package:arken/core/router/navigation.dart';
 import 'package:arken/core/utils/date_format.dart';
 import 'package:arken/core/widgets/arken_logo.dart';
-import 'package:arken/core/widgets/search_field.dart';
 import 'package:arken/core/widgets/square_icon_button.dart';
 import 'package:arken/features/auth/presentation/controllers/vault_controller.dart';
 import 'package:arken/features/dashboard/presentation/widgets/category_tile.dart';
 import 'package:arken/features/dashboard/presentation/widgets/expiry_banner.dart';
-import 'package:arken/features/dashboard/presentation/widgets/stat_card.dart';
+import 'package:arken/features/dashboard/presentation/widgets/vault_summary_card.dart';
 import 'package:arken/features/items/domain/item_category.dart';
 import 'package:arken/features/items/domain/vault_overview.dart';
 import 'package:arken/features/items/presentation/controllers/items_controller.dart';
@@ -55,29 +54,23 @@ class _Content extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final weak = overview.weakItemIds.length;
-    final lastBackup = ref.watch(
+    final lastBackupAt = ref.watch(
       settingsControllerProvider.select((s) => s.lastBackupAt),
     );
-    final backupDays = lastBackup == null
-        ? null
-        : DateTime(now.year, now.month, now.day)
-              .difference(
-                DateTime(
-                  lastBackup.toLocal().year,
-                  lastBackup.toLocal().month,
-                  lastBackup.toLocal().day,
-                ),
-              )
-              .inDays;
-    final (backupValue, backupUnit) = switch (backupDays) {
-      null => ('Never', ''),
-      <= 0 => ('Today', ''),
-      1 => ('1', ' day'),
-      final d => ('$d', ' days'),
-    };
     final width = MediaQuery.sizeOf(context).width;
-    final columns = width < 600 ? 3 : (width < 900 ? 4 : 5);
+    final wide = isWideLayout(context);
+    final columns = width < 700 ? 2 : 3;
+
+    final summary = VaultSummaryCard(
+      totalItems: overview.totalItems,
+      healthScore: overview.healthScore,
+      weakCount: overview.weakItemIds.length,
+      lastBackup: lastBackupAt == null
+          ? 'Never'
+          : formatDaysAgo(lastBackupAt, now),
+      onWeakTap: () => context.go(AppRoutes.security),
+      onBackupTap: () => context.push(AppRoutes.backup),
+    );
 
     return CustomScrollView(
       slivers: [
@@ -85,84 +78,9 @@ class _Content extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
           sliver: SliverList.list(
             children: [
-              Row(
-                children: [
-                  // The desktop sidebar already shows the logo.
-                  if (!isWideLayout(context)) ...[
-                    const ArkenLogo(size: 30),
-                    const SizedBox(width: 18),
-                  ],
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          greetingFor(now),
-                          style: theme.textTheme.bodyLarge?.copyWith(
-                            color: context.colors.onSurfaceVariant,
-                          ),
-                        ),
-                        Text(
-                          'Your Vault',
-                          style: theme.textTheme.headlineMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  SquareIconButton(
-                    icon: Icons.lock_outline_rounded,
-                    tooltip: 'Lock vault',
-                    bordered: true,
-                    onPressed: () =>
-                        ref.read(vaultControllerProvider.notifier).lock(),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 18),
-              SearchField(
-                hint: 'Search your vault',
-                readOnly: true,
-                onTap: () => context.go(AppRoutes.search),
-              ),
-              const SizedBox(height: 16),
-              IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(
-                      child: StatCard(
-                        icon: Icons.verified_user_outlined,
-                        iconColor: context.status.success,
-                        label: 'Vault health',
-                        value: '${overview.healthScore}',
-                        unit: '/100',
-                        footer: weak == 0
-                            ? 'No weak passwords'
-                            : '$weak weak password${weak == 1 ? '' : 's'}',
-                        footerColor: weak == 0
-                            ? context.status.success
-                            : context.status.warning,
-                        onTap: () => context.go(AppRoutes.security),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: StatCard(
-                        icon: Icons.download_rounded,
-                        iconColor: context.colors.secondary,
-                        label: 'Last backup',
-                        value: backupValue,
-                        unit: backupUnit,
-                        footer: 'Back up now',
-                        footerColor: context.colors.secondary,
-                        onTap: () => context.push(AppRoutes.backup),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+              _Header(now: now, showLogo: !wide),
+              const SizedBox(height: 22),
+              summary,
               if (overview.expiring.isNotEmpty) ...[
                 const SizedBox(height: 16),
                 ExpiryBanner(
@@ -172,50 +90,121 @@ class _Content extends ConsumerWidget {
                       VaultNav.item(context, overview.expiring.first.item.id),
                 ),
               ],
-              const SizedBox(height: 26),
+              const SizedBox(height: 28),
               Row(
                 children: [
                   Expanded(
                     child: Text(
                       'Categories',
                       style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
                   ),
-                  Text(
-                    '${overview.totalItems} '
-                    '${overview.totalItems == 1 ? 'item' : 'items'}',
-                    style: theme.textTheme.bodyLarge?.copyWith(
-                      color: context.colors.onSurfaceVariant,
+                  TextButton(
+                    onPressed: () => VaultNav.category(
+                      context,
+                      ItemCategories.everything.id,
+                    ),
+                    child: Text(
+                      'See all ${overview.totalItems}',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
             ],
           ),
         ),
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
           sliver: SliverGrid(
             // Height follows the text scale so tiles never overflow with
             // large accessibility font sizes.
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: columns,
-              mainAxisSpacing: 10,
-              crossAxisSpacing: 10,
-              mainAxisExtent: 70 + MediaQuery.textScalerOf(context).scale(52),
+              mainAxisSpacing: 12,
+              crossAxisSpacing: 12,
+              mainAxisExtent: 32 + MediaQuery.textScalerOf(context).scale(48),
             ),
             delegate: SliverChildListDelegate([
-              for (final category in ItemCategories.all)
+              for (final (i, category) in ItemCategories.all.indexed)
                 CategoryTile(
                   category: category,
                   count: overview.categoryCounts[category.id] ?? 0,
+                  // Checkerboard of link / accent tints, as in the design.
+                  gold: (i ~/ columns + i % columns).isOdd,
                   onTap: () => VaultNav.category(context, category.id),
                 ),
             ]),
           ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Logo badge, greeting and "Your vault", with search and lock buttons.
+class _Header extends ConsumerWidget {
+  const _Header({required this.now, required this.showLogo});
+
+  final DateTime now;
+
+  /// The desktop sidebar already shows the logo.
+  final bool showLogo;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    return Row(
+      children: [
+        if (showLogo) ...[
+          Container(
+            width: 56,
+            height: 56,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: context.brand.hero,
+              shape: BoxShape.circle,
+            ),
+            child: const ArkenLogo(size: 24, onHero: true),
+          ),
+          const SizedBox(width: 14),
+        ],
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                greetingFor(now),
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  color: context.colors.onSurfaceVariant,
+                ),
+              ),
+              Text(
+                'Your vault',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+        ),
+        SquareIconButton(
+          icon: Icons.search_rounded,
+          tooltip: 'Search',
+          bordered: true,
+          onPressed: () => context.go(AppRoutes.search),
+        ),
+        const SizedBox(width: 10),
+        SquareIconButton(
+          icon: Icons.lock_outline_rounded,
+          tooltip: 'Lock vault',
+          bordered: true,
+          onPressed: () => ref.read(vaultControllerProvider.notifier).lock(),
         ),
       ],
     );

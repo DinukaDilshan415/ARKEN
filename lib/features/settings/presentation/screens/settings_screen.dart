@@ -13,7 +13,7 @@ import 'package:arken/features/auth/presentation/controllers/auth_providers.dart
 import 'package:arken/features/auth/presentation/controllers/vault_controller.dart';
 import 'package:arken/features/settings/domain/app_settings.dart';
 import 'package:arken/features/settings/presentation/controllers/settings_controller.dart';
-import 'package:arken/features/settings/presentation/widgets/appearance_selector.dart';
+import 'package:arken/features/settings/presentation/widgets/theme_picker.dart';
 import 'package:arken/features/settings/presentation/widgets/auto_lock_sheet.dart';
 import 'package:arken/features/settings/presentation/widgets/settings_tile.dart';
 import 'package:arken/core/theme/arken_status_colors.dart';
@@ -74,10 +74,12 @@ class SettingsScreen extends ConsumerWidget {
                 fontWeight: FontWeight.w700,
               ),
             ),
+            const SizedBox(height: 20),
+            const _PrivacyBanner(),
             const SizedBox(height: 24),
             const SettingsSection(
               title: 'Appearance',
-              children: [AppearanceSelector()],
+              children: [ThemePicker()],
             ),
             const SizedBox(height: 28),
             SettingsSection(
@@ -183,6 +185,37 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Dark reminder that everything stays on this device.
+class _PrivacyBanner extends StatelessWidget {
+  const _PrivacyBanner();
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = context.brand;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+      decoration: BoxDecoration(
+        color: brand.hero,
+        borderRadius: BorderRadius.circular(context.shapes.cardRadius + 4),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.verified_user_outlined, color: brand.heroHighlight),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Text(
+              'Your vault lives only on this device. ARKEN has no servers '
+              'and never sees your data.',
+              style: Theme.of(context).textTheme.bodyLarge
+                  ?.copyWith(color: brand.onHero, height: 1.4),
+            ),
+          ),
+        ],
       ),
     );
   }

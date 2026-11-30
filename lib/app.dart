@@ -23,9 +23,22 @@ class ArkenApp extends ConsumerWidget {
       builder: (context, child) {
         // Status/navigation bar icons must contrast with the page: no
         // screen has an AppBar to set this per route.
-        final dark = Theme.of(context).brightness == Brightness.dark;
+        final theme = Theme.of(context);
+        final dark = theme.brightness == Brightness.dark;
+        // The Android navigation bar takes the page colour; left to the
+        // system default it shows as a white strip under dark screens.
+        final style =
+            (dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
+                .copyWith(
+                  statusBarColor: Colors.transparent,
+                  systemNavigationBarColor: theme.colorScheme.surface,
+                  systemNavigationBarDividerColor: Colors.transparent,
+                  systemNavigationBarIconBrightness: dark
+                      ? Brightness.light
+                      : Brightness.dark,
+                );
         return AnnotatedRegion<SystemUiOverlayStyle>(
-          value: dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+          value: style,
           child: AutoLockScope(child: child!),
         );
       },

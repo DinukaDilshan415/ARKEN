@@ -153,7 +153,7 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
                       padding: const EdgeInsets.all(32),
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 440),
-                        child: form.copyWith(expand: false),
+                        child: form,
                       ),
                     ),
                   ),
@@ -165,28 +165,37 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
       );
     }
 
-    // Phone: hero panel on top, form below; footer pinned when it fits.
+    // Phone: hero panel on top, form below, links pinned to the bottom when
+    // there is room. The column is at least screen-tall and `spaceBetween`
+    // pushes the links down; no IntrinsicHeight, so no overflow when real
+    // fonts or text scaling measure differently.
     return Scaffold(
       body: LayoutBuilder(
         builder: (context, constraints) => SingleChildScrollView(
           child: ConstrainedBox(
             constraints: BoxConstraints(minHeight: constraints.maxHeight),
-            child: IntrinsicHeight(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const BrandHeader(),
-                  Expanded(
-                    child: SafeArea(
-                      top: false,
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(24, 32, 24, 16),
-                        child: form,
-                      ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const BrandHeader(),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(24, 32, 24, 0),
+                      child: form.copyWith(section: _UnlockSection.top),
                     ),
+                  ],
+                ),
+                SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 32, 24, 16),
+                    child: form.copyWith(section: _UnlockSection.footer),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),
@@ -195,8 +204,11 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
   }
 }
 
-/// "Welcome back", the password field, Unlock + fingerprint buttons,
-/// recovery / restore links and the on-device note.
+enum _UnlockSection { all, top, footer }
+
+/// "Welcome back", the password field, Unlock + fingerprint buttons
+/// ([_UnlockSection.top]) and the recovery / restore links with the
+/// on-device note ([_UnlockSection.footer]).
 class _UnlockForm extends StatelessWidget {
   const _UnlockForm({
     required this.password,
@@ -209,11 +221,10 @@ class _UnlockForm extends StatelessWidget {
     required this.onBiometrics,
     required this.onRecover,
     required this.onRestore,
-    this.expand = true,
+    this.section = _UnlockSection.all,
   });
 
-  /// Push the links to the bottom (phone). Off inside desktop scrolling.
-  final bool expand;
+  final _UnlockSection section;
   final TextEditingController password;
   final bool busy;
   final String? error;
@@ -225,7 +236,7 @@ class _UnlockForm extends StatelessWidget {
   final VoidCallback onRecover;
   final VoidCallback onRestore;
 
-  _UnlockForm copyWith({required bool expand}) => _UnlockForm(
+  _UnlockForm copyWith({required _UnlockSection section}) => _UnlockForm(
     password: password,
     busy: busy,
     error: error,
@@ -236,11 +247,20 @@ class _UnlockForm extends StatelessWidget {
     onBiometrics: onBiometrics,
     onRecover: onRecover,
     onRestore: onRestore,
-    expand: expand,
+    section: section,
   );
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => switch (section) {
+    _UnlockSection.top => _top(context),
+    _UnlockSection.footer => _footer(context),
+    _UnlockSection.all => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [_top(context), const SizedBox(height: 32), _footer(context)],
+    ),
+  };
+
+  Widget _top(BuildContext context) {
     final theme = Theme.of(context);
     final muted = context.colors.onSurfaceVariant;
     return Column(
@@ -315,8 +335,16 @@ class _UnlockForm extends StatelessWidget {
             ],
           ],
         ),
-        if (expand) const Spacer(),
-        const SizedBox(height: 32),
+      ],
+    );
+  }
+
+  Widget _footer(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = context.colors.onSurfaceVariant;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
         // Wrap (not Row) so large text sizes stack instead of overflowing.
         Wrap(
           alignment: WrapAlignment.spaceBetween,

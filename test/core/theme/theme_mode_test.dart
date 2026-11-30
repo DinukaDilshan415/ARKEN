@@ -129,7 +129,7 @@ void main() {
       expect(
         Theme.of(tester.element(find.text('APPEARANCE'))).colorScheme.surface,
         ArkenTheme.schemeFor(
-          ArkenPalette.emeraldVault,
+          ArkenPalette.midnightBlue,
           Brightness.light,
         ).surface,
       );

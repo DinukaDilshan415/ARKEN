@@ -17,9 +17,11 @@ import 'package:arken/core/security/clipboard_provider.dart';
 import 'package:arken/core/security/clipboard_service.dart';
 import 'package:arken/core/theme/arken_theme.dart';
 import 'package:arken/core/theme/theme_mode_controller.dart';
+import 'package:arken/features/auth/data/recovery_kit_document.dart';
 import 'package:arken/features/auth/domain/biometric_key_store.dart';
 import 'package:arken/features/auth/domain/vault_meta.dart';
 import 'package:arken/features/auth/presentation/controllers/auth_providers.dart';
+import 'package:arken/features/auth/presentation/controllers/recovery_kit_actions.dart';
 import 'package:arken/features/auth/presentation/controllers/vault_controller.dart';
 import 'package:arken/features/auth/presentation/controllers/vault_setup_controller.dart';
 import 'package:arken/features/backup/data/backup_files.dart';
@@ -140,6 +142,27 @@ class FakeBackupFilePicker implements BackupFilePicker {
   Future<void> cleanup() async => cleanups++;
 }
 
+/// Records Recovery Kit PDFs instead of opening save / print dialogs.
+class FakeRecoveryKitExporter implements RecoveryKitExporter {
+  final saved = <Uint8List>[];
+  final printed = <Uint8List>[];
+
+  /// Whether the dialog "succeeds" (false = the user cancelled).
+  bool accept = true;
+
+  @override
+  Future<bool> save(Uint8List pdf) async {
+    saved.add(Uint8List.fromList(pdf));
+    return accept;
+  }
+
+  @override
+  Future<bool> print(Uint8List pdf) async {
+    printed.add(Uint8List.fromList(pdf));
+    return accept;
+  }
+}
+
 /// Real libsodium + in-memory database + fake biometrics, with fast KDF
 /// params. One per test.
 class TestEnv {
@@ -169,6 +192,7 @@ class TestEnv {
   final clipboard = FakeClipboard();
   final picker = FakeAttachmentPicker();
   final backupPicker = FakeBackupFilePicker();
+  final kitExporter = FakeRecoveryKitExporter();
   late final exports = Directory('${directory.path}/exports');
 
   /// Fixed "now" for greetings, expiry and "recent" (a Saturday afternoon).
@@ -192,6 +216,7 @@ class TestEnv {
     backupFilePickerProvider.overrideWithValue(backupPicker),
     backupDestinationProvider.overrideWithValue(FolderDestination(exports)),
     clockProvider.overrideWithValue(() => now),
+    recoveryKitExporterProvider.overrideWithValue(kitExporter),
   ];
 
   ProviderContainer container({VaultMeta? meta}) {

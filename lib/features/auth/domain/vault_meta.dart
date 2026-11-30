@@ -40,12 +40,18 @@ class VaultMeta {
   /// Whether a biometric-protected copy of the vault key exists.
   final bool biometricsEnabled;
 
-  VaultMeta copyWith({bool? biometricsEnabled}) => VaultMeta(
+  VaultMeta copyWith({
+    bool? biometricsEnabled,
+    Uint8List? kdfSalt,
+    KdfParams? kdfParams,
+    WrappedKey? wrappedByMaster,
+    WrappedKey? wrappedByRecovery,
+  }) => VaultMeta(
     vaultId: vaultId,
-    kdfSalt: kdfSalt,
-    kdfParams: kdfParams,
-    wrappedByMaster: wrappedByMaster,
-    wrappedByRecovery: wrappedByRecovery,
+    kdfSalt: kdfSalt ?? this.kdfSalt,
+    kdfParams: kdfParams ?? this.kdfParams,
+    wrappedByMaster: wrappedByMaster ?? this.wrappedByMaster,
+    wrappedByRecovery: wrappedByRecovery ?? this.wrappedByRecovery,
     createdAt: createdAt,
     biometricsEnabled: biometricsEnabled ?? this.biometricsEnabled,
   );

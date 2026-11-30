@@ -1,5 +1,8 @@
 import 'package:meta/meta.dart';
 
+export 'package:arken/features/auth/domain/auth_exceptions.dart'
+    show WrongMasterPasswordException;
+
 /// Which password protects a backup (stored in the header).
 enum BackupPasswordKind {
   master(1),
@@ -45,11 +48,6 @@ class BackupCorruptException implements Exception {
 
   @override
   String toString() => 'BackupCorruptException: $message';
-}
-
-/// The master password typed for a master-password backup is wrong.
-class WrongMasterPasswordException implements Exception {
-  const WrongMasterPasswordException();
 }
 
 /// What a verified backup contains (shown before restoring).

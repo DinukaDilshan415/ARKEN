@@ -16,6 +16,8 @@ abstract final class AppRoutes {
   // Full-screen pages.
   static const setupBiometrics = '/setup-biometrics';
   static const backup = '/backup';
+  static const changePassword = '/settings/password';
+  static const newRecoveryKit = '/settings/recovery-kit';
   static const addItemPath = '/items/add';
 
   static String category(String categoryId) => '/category/$categoryId';

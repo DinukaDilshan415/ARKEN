@@ -3,7 +3,9 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:arken/core/router/app_routes.dart';
+import 'package:arken/core/widgets/arrow_label.dart';
 import 'package:arken/core/widgets/auth_layout.dart';
+import 'package:arken/core/widgets/form_card.dart';
 import 'package:arken/core/widgets/password_field.dart';
 import 'package:arken/core/widgets/step_header.dart';
 import 'package:arken/features/auth/domain/password_strength.dart';
@@ -69,54 +71,64 @@ class _CreatePasswordScreenState extends ConsumerState<CreatePasswordScreen> {
                 dimension: 22,
                 child: CircularProgressIndicator(strokeWidth: 2.5),
               )
-            : const Text('Continue'),
+            : const ArrowLabel('Continue'),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const StepHeader(step: 1, totalSteps: 3),
-          const SizedBox(height: 40),
-          const FlowTitle(
-            title: 'Create your master password',
-            description:
-                'This one password unlocks everything in ARKEN. Make it long '
-                'and memorable — a short sentence works well.',
-          ),
           const SizedBox(height: 28),
-          PasswordField(
-            label: 'Master password',
-            controller: _password,
-            autofocus: true,
-            enabled: !_busy,
-            showVisibilityToggle: true,
-            textInputAction: TextInputAction.next,
-            onChanged: (_) => setState(() {}),
+          const FlowTitle(
+            title: 'Choose your master password',
+            description:
+                'One password opens your whole vault. A short sentence '
+                "you'll remember works best.",
           ),
-          const SizedBox(height: 18),
-          StrengthMeter(strength: checks.strength),
-          const SizedBox(height: 18),
-          PasswordField(
-            label: 'Confirm password',
-            controller: _confirm,
-            enabled: !_busy,
-            onChanged: (_) => setState(() {}),
-            onSubmitted: (_) => _continue(),
+          const SizedBox(height: 24),
+          FormCard(
+            children: [
+              PasswordField(
+                label: 'Master password',
+                controller: _password,
+                autofocus: true,
+                enabled: !_busy,
+                showVisibilityToggle: true,
+                textInputAction: TextInputAction.next,
+                onChanged: (_) => setState(() {}),
+              ),
+              const SizedBox(height: 16),
+              StrengthMeter(strength: checks.strength),
+              const SizedBox(height: 18),
+              PasswordField(
+                label: 'Type it again',
+                controller: _confirm,
+                enabled: !_busy,
+                onChanged: (_) => setState(() {}),
+                onSubmitted: (_) => _continue(),
+              ),
+            ],
           ),
           const SizedBox(height: 20),
-          RequirementRow(
-            label: 'At least ${PasswordRequirements.minLength} characters',
-            met: checks.longEnough,
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              RequirementChip(
+                label: '${PasswordRequirements.minLength}+ characters',
+                met: checks.longEnough,
+              ),
+              RequirementChip(
+                label: 'Numbers & symbols',
+                met: checks.hasNumbersAndSymbols,
+              ),
+              RequirementChip(label: 'Both match', met: checks.matches),
+            ],
           ),
-          RequirementRow(
-            label: 'Numbers and symbols',
-            met: checks.hasNumbersAndSymbols,
-          ),
-          RequirementRow(label: 'Passwords match', met: checks.matches),
           const SizedBox(height: 24),
           const WarningBanner(
             message:
-                "ARKEN can't reset or recover this password. Next, you'll "
-                'save a Recovery Kit — your only backup key.',
+                "ARKEN can't reset this password. Next you'll save a "
+                'Recovery Kit — your only way back in if you forget it.',
           ),
         ],
       ),

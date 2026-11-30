@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'package:arken/features/auth/domain/password_strength.dart';
 import 'package:arken/core/theme/arken_status_colors.dart';
+import 'package:arken/features/auth/domain/password_strength.dart';
 
-/// Four-segment password strength bar with a label underneath.
+/// One rounded bar that fills with strength, with the label on the right.
 class StrengthMeter extends StatelessWidget {
   const StrengthMeter({super.key, required this.strength});
 
@@ -21,41 +21,40 @@ class StrengthMeter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = colorFor(context, strength);
+    // Never quite full, like the design: the bar keeps a little track.
+    final fraction = strength.segments / 4 * 0.94;
     return Semantics(
       label: strength == PasswordStrength.none
           ? 'Password strength'
           : 'Password strength: ${strength.label}',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         children: [
-          Row(
-            children: [
-              for (var i = 0; i < 4; i++) ...[
-                if (i > 0) const SizedBox(width: 6),
-                Expanded(
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    height: 6,
-                    decoration: BoxDecoration(
-                      color: i < strength.segments
-                          ? color
-                          : context.colors.outlineVariant,
-                      borderRadius: BorderRadius.circular(3),
-                    ),
+          Expanded(
+            child: Container(
+              height: 8,
+              decoration: ShapeDecoration(
+                color: context.colors.outlineVariant,
+                shape: const StadiumBorder(),
+              ),
+              alignment: Alignment.centerLeft,
+              child: AnimatedFractionallySizedBox(
+                duration: const Duration(milliseconds: 220),
+                widthFactor: fraction,
+                child: DecoratedBox(
+                  decoration: ShapeDecoration(
+                    color: color,
+                    shape: const StadiumBorder(),
                   ),
                 ),
-              ],
-            ],
-          ),
-          const SizedBox(height: 10),
-          SizedBox(
-            height: 22,
-            child: ExcludeSemantics(
-              child: Text(
-                strength.label,
-                style: Theme.of(context).textTheme.titleSmall
-                    ?.copyWith(color: color, fontWeight: FontWeight.w600),
               ),
+            ),
+          ),
+          const SizedBox(width: 14),
+          ExcludeSemantics(
+            child: Text(
+              strength.label,
+              style: Theme.of(context).textTheme.titleSmall
+                  ?.copyWith(color: color, fontWeight: FontWeight.w700),
             ),
           ),
         ],

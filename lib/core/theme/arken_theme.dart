@@ -1,38 +1,54 @@
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'arken_colors.dart';
+import 'arken_brand_colors.dart';
+import 'arken_palettes.dart';
+import 'arken_shapes.dart';
 import 'arken_status_colors.dart';
+import 'palette_controller.dart';
 
-/// Whether to use Space Grotesk / Inter. Off in tests (fonts can't load).
+/// Whether to use the Google fonts. Off in tests (fonts can't load).
 final googleFontsProvider = Provider<bool>((ref) => true);
 
 final lightThemeProvider = Provider<ThemeData>(
-  (ref) => ArkenTheme.light(useGoogleFonts: ref.watch(googleFontsProvider)),
+  (ref) => ArkenTheme.build(
+    ref.watch(paletteProvider),
+    Brightness.light,
+    useGoogleFonts: ref.watch(googleFontsProvider),
+  ),
 );
 
 final darkThemeProvider = Provider<ThemeData>(
-  (ref) => ArkenTheme.dark(useGoogleFonts: ref.watch(googleFontsProvider)),
+  (ref) => ArkenTheme.build(
+    ref.watch(paletteProvider),
+    Brightness.dark,
+    useGoogleFonts: ref.watch(googleFontsProvider),
+  ),
 );
 
-/// The ARKEN light and dark themes. Screens read colours only from
-/// `colorScheme` (and `ArkenStatusColors` for success/warning), never from
-/// the palettes directly, so both themes stay consistent.
-///
-/// Role mapping:
-/// * `surface` – page background
-/// * `surfaceContainerLowest` – detail pane / viewer background
-/// * `surfaceContainer` – cards, inputs, tiles
-/// * `outlineVariant` – borders, inactive segments
-/// * `onSurface` / `onSurfaceVariant` – text / muted text
-/// * `secondary` – links and accent icons
-/// * `primaryContainer` – selected list item
-/// * `inverseSurface` – confirmation toasts
-abstract final class ArkenTheme {
-  /// Corner radius for buttons, inputs and cards.
-  static const radius = 16.0;
+/// Heading and body font families of a palette.
+typedef ArkenFonts = ({String heading, String body});
 
+/// Builds every ARKEN theme from an [ArkenPalette] and a [Brightness].
+/// Screens read colours only from `colorScheme`, `context.status` and
+/// `context.brand`, and radii from `context.shapes`, never from the
+/// palettes, so every palette/brightness combination stays consistent.
+///
+/// Role mapping (palette → `ColorScheme`):
+/// * background → `surface` (page)
+/// * surface → `surfaceContainer` (cards, inputs, tiles)
+/// * border → `outlineVariant`
+/// * text / muted → `onSurface` / `onSurfaceVariant`
+/// * primary → `primary` (main actions)
+/// * link → `secondary` (links, accent icons)
+/// * accent → `tertiary` (add button, FAB, highlights)
+///
+/// Derived: `surfaceContainerLowest` (detail pane), `primaryContainer`
+/// (selected list item), `inverseSurface` (toasts).
+abstract final class ArkenTheme {
   /// Height of primary buttons and text fields.
   static const controlHeight = 56.0;
 
@@ -44,100 +60,151 @@ abstract final class ArkenTheme {
     letterSpacing: 1,
   );
 
-  static const darkScheme = ColorScheme(
-    brightness: Brightness.dark,
-    primary: ArkenColors.primary,
-    onPrimary: ArkenColors.text,
-    primaryContainer: Color(0xFF14213D),
-    onPrimaryContainer: Color(0xFFDBEAFE),
-    secondary: ArkenColors.accentText,
-    onSecondary: ArkenColors.background,
-    surface: ArkenColors.background,
-    onSurface: ArkenColors.text,
-    onSurfaceVariant: ArkenColors.mutedText,
-    surfaceContainerLowest: Color(0xFF0D1218),
-    surfaceContainerLow: Color(0xFF0F151E),
-    surfaceContainer: ArkenColors.surface,
-    surfaceContainerHigh: Color(0xFF172033),
-    surfaceContainerHighest: ArkenColors.border,
-    outline: Color(0xFF374151),
-    outlineVariant: ArkenColors.border,
-    error: ArkenColors.error,
-    onError: ArkenColors.text,
-    errorContainer: Color(0xFF2A1215),
-    onErrorContainer: Color(0xFFFCA5A5),
-    inverseSurface: ArkenColors.text,
-    onInverseSurface: ArkenColors.background,
-    inversePrimary: Color(0xFF1D4ED8),
-    shadow: Color(0xFF000000),
-    scrim: Color(0xFF000000),
-  );
+  static const _white = Color(0xFFFFFFFF);
+  static const _black = Color(0xFF000000);
 
-  static const lightScheme = ColorScheme(
-    brightness: Brightness.light,
-    primary: ArkenColors.primary,
-    onPrimary: Color(0xFFFFFFFF),
-    primaryContainer: Color(0xFFDBEAFE),
-    onPrimaryContainer: Color(0xFF1E3A8A),
-    secondary: ArkenLightColors.link,
-    onSecondary: Color(0xFFFFFFFF),
-    surface: ArkenLightColors.background,
-    onSurface: ArkenLightColors.text,
-    onSurfaceVariant: ArkenLightColors.mutedText,
-    surfaceContainerLowest: Color(0xFFF1F5F9),
-    surfaceContainerLow: Color(0xFFF8FAFC),
-    surfaceContainer: ArkenLightColors.surface,
-    surfaceContainerHigh: Color(0xFFF1F5F9),
-    surfaceContainerHighest: ArkenLightColors.border,
-    outline: Color(0xFFCBD5E1),
-    outlineVariant: ArkenLightColors.border,
-    error: Color(0xFFDC2626),
-    onError: Color(0xFFFFFFFF),
-    errorContainer: Color(0xFFFEF2F2),
-    onErrorContainer: Color(0xFF991B1B),
-    inverseSurface: ArkenLightColors.text,
-    onInverseSurface: ArkenLightColors.background,
-    inversePrimary: ArkenColors.accentText,
-    shadow: Color(0xFF0F172A),
-    scrim: Color(0xFF000000),
-  );
+  static ArkenFonts fontsFor(ArkenPalette palette) => switch (palette) {
+    ArkenPalette.midnightBlue => (heading: 'Space Grotesk', body: 'Inter'),
+    ArkenPalette.emeraldVault => (
+      heading: 'Plus Jakarta Sans',
+      body: 'Plus Jakarta Sans',
+    ),
+  };
 
-  /// Dark theme (the default): Space Grotesk headings, Inter body text.
-  /// Set [useGoogleFonts] to false to use the platform font (tests).
-  static ThemeData dark({bool useGoogleFonts = true}) =>
-      _build(darkScheme, ArkenStatusColors.dark, useGoogleFonts);
+  static ArkenShapes shapesFor(ArkenPalette palette) => switch (palette) {
+    ArkenPalette.midnightBlue => ArkenShapes.midnight,
+    ArkenPalette.emeraldVault => ArkenShapes.emerald,
+  };
 
-  static ThemeData light({bool useGoogleFonts = true}) =>
-      _build(lightScheme, ArkenStatusColors.light, useGoogleFonts);
+  /// WCAG contrast ratio between two opaque colours.
+  static double contrast(Color a, Color b) {
+    final la = a.computeLuminance();
+    final lb = b.computeLuminance();
+    return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05);
+  }
 
-  static ThemeData _build(
-    ColorScheme scheme,
-    ArkenStatusColors status,
-    bool useGoogleFonts,
+  /// Whichever of [light] / [dark] reads better on [background].
+  static Color _on(Color background, Color light, Color dark) =>
+      contrast(light, background) >= contrast(dark, background) ? light : dark;
+
+  static ColorScheme schemeFor(ArkenPalette palette, Brightness brightness) {
+    final p = ArkenPalettes.of(palette, brightness);
+    final isDark = brightness == Brightness.dark;
+    // The palette's darkest ink (its light-mode text colour).
+    final ink = ArkenPalettes.of(palette, Brightness.light).text;
+    Color mix(Color a, Color b, double t) => Color.lerp(a, b, t)!;
+    Color tint(Color c, double alpha) =>
+        Color.alphaBlend(c.withValues(alpha: alpha), p.surface);
+
+    return ColorScheme(
+      brightness: brightness,
+      primary: p.primary,
+      onPrimary: _white,
+      primaryContainer: tint(p.primary, isDark ? 0.3 : 0.12),
+      onPrimaryContainer: isDark ? p.text : mix(p.primary, ink, 0.45),
+      secondary: p.link,
+      onSecondary: _on(p.link, _white, ink),
+      tertiary: p.accent,
+      onTertiary: _on(p.accent, _white, ink),
+      tertiaryContainer: tint(p.accent, isDark ? 0.22 : 0.16),
+      onTertiaryContainer: isDark ? p.accent : mix(p.accent, ink, 0.6),
+      surface: p.background,
+      onSurface: p.text,
+      onSurfaceVariant: p.muted,
+      surfaceContainerLowest: isDark
+          ? mix(p.background, p.surface, 0.3)
+          : mix(p.background, p.border, 0.4),
+      surfaceContainerLow: mix(p.background, p.surface, 0.5),
+      surfaceContainer: p.surface,
+      surfaceContainerHigh: mix(p.surface, p.border, 0.5),
+      surfaceContainerHighest: p.border,
+      outline: mix(p.border, p.muted, 0.35),
+      outlineVariant: p.border,
+      error: isDark ? const Color(0xFFEF4444) : const Color(0xFFDC2626),
+      onError: _white,
+      errorContainer: isDark
+          ? const Color(0xFF2A1215)
+          : const Color(0xFFFEF2F2),
+      onErrorContainer: isDark
+          ? const Color(0xFFFCA5A5)
+          : const Color(0xFF991B1B),
+      inverseSurface: p.text,
+      onInverseSurface: p.background,
+      inversePrimary: p.link,
+      shadow: _black,
+      scrim: _black,
+    );
+  }
+
+  static ArkenBrandColors brandFor(
+    ArkenPalette palette,
+    Brightness brightness,
   ) {
+    final p = ArkenPalettes.of(palette, brightness);
+    final d = ArkenPalettes.of(palette, Brightness.dark);
+    final isDark = brightness == Brightness.dark;
+    final emerald = palette == ArkenPalette.emeraldVault;
+    // Hero panels stay dark: ink in light mode, the card colour in dark.
+    final hero = isDark ? p.surface : p.text;
+    final tile = Color.lerp(hero, d.border, 0.8)!;
+    return ArkenBrandColors(
+      hero: hero,
+      onHero: d.text,
+      heroMuted: d.muted,
+      heroTile: tile,
+      heroAccent: d.link,
+      heroHighlight: d.accent,
+      heroSelected: isDark ? tile : p.background,
+      onHeroSelected: isDark ? d.text : p.text,
+      logo: emerald && isDark ? d.link : p.primary,
+      logoOnHero: emerald ? d.link : d.primary,
+      logoKeyhole: emerald ? p.accent : d.link,
+    );
+  }
+
+  /// The theme for [palette] in [brightness]. Set [useGoogleFonts] to
+  /// false to use the platform font (tests, boot screen).
+  static ThemeData build(
+    ArkenPalette palette,
+    Brightness brightness, {
+    bool useGoogleFonts = true,
+  }) {
+    final scheme = schemeFor(palette, brightness);
+    final shapes = shapesFor(palette);
     final base = ThemeData(
       useMaterial3: true,
-      brightness: scheme.brightness,
+      brightness: brightness,
       colorScheme: scheme,
       scaffoldBackgroundColor: scheme.surface,
-      extensions: [status],
+      extensions: [
+        ArkenStatusColors.of(palette, brightness),
+        brandFor(palette, brightness),
+        shapes,
+      ],
     );
 
     final textTheme = _textTheme(
       base.textTheme,
+      palette,
       useGoogleFonts,
     ).apply(bodyColor: scheme.onSurface, displayColor: scheme.onSurface);
 
-    final rounded = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(radius),
+    // Buttons: stadium with pill shapes. Inputs: at most half their height,
+    // so multi-line fields don't turn into capsules.
+    final OutlinedBorder control = shapes.pill
+        ? const StadiumBorder()
+        : RoundedRectangleBorder(borderRadius: shapes.control);
+    final inputRadius = BorderRadius.circular(
+      math.min(shapes.controlRadius, controlHeight / 2),
     );
+    final card = RoundedRectangleBorder(borderRadius: shapes.card);
     final buttonText = textTheme.titleMedium?.copyWith(
       fontWeight: FontWeight.w600,
     );
 
     OutlineInputBorder inputBorder(Color color, [double width = 1]) =>
         OutlineInputBorder(
-          borderRadius: BorderRadius.circular(radius),
+          borderRadius: inputRadius,
           borderSide: BorderSide(color: color, width: width),
         );
 
@@ -153,7 +220,7 @@ abstract final class ArkenTheme {
       cardTheme: CardThemeData(
         color: scheme.surfaceContainer,
         elevation: 0,
-        shape: rounded,
+        shape: card,
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
@@ -163,7 +230,7 @@ abstract final class ArkenTheme {
           disabledForegroundColor: scheme.onPrimary.withValues(alpha: 0.6),
           minimumSize: const Size.fromHeight(controlHeight),
           textStyle: buttonText,
-          shape: rounded,
+          shape: control,
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
@@ -173,7 +240,7 @@ abstract final class ArkenTheme {
           minimumSize: const Size.fromHeight(controlHeight),
           side: BorderSide(color: scheme.outlineVariant),
           textStyle: buttonText,
-          shape: rounded,
+          shape: control,
         ),
       ),
       textButtonTheme: TextButtonThemeData(
@@ -200,6 +267,7 @@ abstract final class ArkenTheme {
             BorderSide(color: scheme.outlineVariant),
           ),
           textStyle: WidgetStatePropertyAll(textTheme.titleSmall),
+          shape: WidgetStatePropertyAll(control),
         ),
       ),
       checkboxTheme: CheckboxThemeData(
@@ -232,7 +300,9 @@ abstract final class ArkenTheme {
         backgroundColor: scheme.surface,
         selectedColor: scheme.primary,
         side: BorderSide(color: scheme.outlineVariant),
-        shape: const StadiumBorder(),
+        shape: shapes.pill
+            ? const StadiumBorder()
+            : RoundedRectangleBorder(borderRadius: shapes.small),
         labelStyle: textTheme.titleSmall?.copyWith(color: scheme.onSurface),
         secondaryLabelStyle: textTheme.titleSmall?.copyWith(
           color: scheme.onPrimary,
@@ -241,14 +311,15 @@ abstract final class ArkenTheme {
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
-        backgroundColor: scheme.primary,
-        foregroundColor: scheme.onPrimary,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        backgroundColor: scheme.tertiary,
+        foregroundColor: scheme.onTertiary,
+        shape: shapes.pill ? const CircleBorder() : card,
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         backgroundColor: scheme.surfaceContainerHigh,
         contentTextStyle: TextStyle(color: scheme.onSurface),
+        shape: card,
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: scheme.surfaceContainer,
@@ -264,22 +335,35 @@ abstract final class ArkenTheme {
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: scheme.surfaceContainer,
       ),
-      dialogTheme: DialogThemeData(backgroundColor: scheme.surfaceContainer),
+      dialogTheme: DialogThemeData(
+        backgroundColor: scheme.surfaceContainer,
+        shape: card,
+      ),
     );
   }
 
-  static TextTheme _textTheme(TextTheme base, bool useGoogleFonts) {
+  static TextTheme _textTheme(
+    TextTheme base,
+    ArkenPalette palette,
+    bool useGoogleFonts,
+  ) {
     if (!useGoogleFonts) return base;
-    final body = GoogleFonts.interTextTheme(base);
-    TextStyle? heading(TextStyle? s) => GoogleFonts.spaceGrotesk(textStyle: s);
-    return body.copyWith(
-      displayLarge: heading(body.displayLarge),
-      displayMedium: heading(body.displayMedium),
-      displaySmall: heading(body.displaySmall),
-      headlineLarge: heading(body.headlineLarge),
-      headlineMedium: heading(body.headlineMedium),
-      headlineSmall: heading(body.headlineSmall),
-      titleLarge: heading(body.titleLarge),
-    );
+    switch (palette) {
+      case ArkenPalette.emeraldVault:
+        return GoogleFonts.plusJakartaSansTextTheme(base);
+      case ArkenPalette.midnightBlue:
+        final body = GoogleFonts.interTextTheme(base);
+        TextStyle? heading(TextStyle? s) =>
+            GoogleFonts.spaceGrotesk(textStyle: s);
+        return body.copyWith(
+          displayLarge: heading(body.displayLarge),
+          displayMedium: heading(body.displayMedium),
+          displaySmall: heading(body.displaySmall),
+          headlineLarge: heading(body.headlineLarge),
+          headlineMedium: heading(body.headlineMedium),
+          headlineSmall: heading(body.headlineSmall),
+          titleLarge: heading(body.titleLarge),
+        );
+    }
   }
 }

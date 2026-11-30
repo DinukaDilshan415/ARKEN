@@ -23,6 +23,8 @@ class BackSquareButton extends StatelessWidget {
   Widget build(BuildContext context) => SquareIconButton(
     icon: Icons.chevron_left_rounded,
     tooltip: 'Back',
+    bordered: true,
+    size: 52,
     onPressed: () => goBack(context),
   );
 }

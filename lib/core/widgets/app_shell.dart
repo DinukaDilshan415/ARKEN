@@ -88,46 +88,83 @@ class _BottomBar extends StatelessWidget {
       );
     }
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: context.colors.surface,
-        border: Border(top: BorderSide(color: context.colors.outlineVariant)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: SizedBox(
-          height: 72,
-          child: Row(
-            children: [
-              tab(0),
-              tab(1),
-              Expanded(
-                child: Center(
-                  child: Semantics(
-                    button: true,
-                    label: 'Add item',
-                    child: Material(
-                      color: context.colors.primary,
-                      borderRadius: BorderRadius.circular(18),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(18),
-                        onTap: onAdd,
-                        child: SizedBox.square(
-                          dimension: 54,
-                          child: Icon(
-                            Icons.add_rounded,
-                            size: 30,
-                            color: context.colors.onPrimary,
+    final shapes = context.shapes;
+    final wideEnoughForLabel =
+        MediaQuery.sizeOf(context).width >= 360 &&
+        MediaQuery.textScalerOf(context).scale(16) <= 20;
+    // Floating dark hero bar; the add button wears the palette's accent.
+    final OutlinedBorder addShape = shapes.pill
+        ? const StadiumBorder()
+        : RoundedRectangleBorder(borderRadius: shapes.small);
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+        child: Material(
+          color: context.brand.hero,
+          shape: shapes.pill
+              ? const StadiumBorder()
+              : RoundedRectangleBorder(borderRadius: shapes.card),
+          clipBehavior: Clip.antiAlias,
+          child: SizedBox(
+            height: 70,
+            child: Row(
+              children: [
+                tab(0),
+                tab(1),
+                Expanded(
+                  flex: wideEnoughForLabel ? 2 : 1,
+                  child: Center(
+                    child: Semantics(
+                      button: true,
+                      label: 'Add item',
+                      excludeSemantics: true,
+                      child: Material(
+                        color: context.colors.tertiary,
+                        shape: addShape,
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: onAdd,
+                          child: SizedBox(
+                            height: 52,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 18,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.add_rounded,
+                                    size: 26,
+                                    color: context.colors.onTertiary,
+                                  ),
+                                  if (wideEnoughForLabel) ...[
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      'Add',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleMedium
+                                          ?.copyWith(
+                                            color: context.colors.onTertiary,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),
-              tab(2),
-              tab(3),
-            ],
+                tab(2),
+                tab(3),
+              ],
+            ),
           ),
         ),
       ),
@@ -150,27 +187,33 @@ class _NavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected
-        ? context.colors.secondary
-        : context.colors.onSurfaceVariant;
+    final brand = context.brand;
     return Semantics(
       selected: selected,
       button: true,
-      child: InkResponse(
-        onTap: onTap,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, color: color),
-            const SizedBox(height: 4),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.labelMedium
-                  ?.copyWith(color: color),
+      label: label,
+      excludeSemantics: true,
+      child: Tooltip(
+        message: label,
+        child: InkResponse(
+          onTap: onTap,
+          radius: 30,
+          child: Center(
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              width: 52,
+              height: 52,
+              decoration: BoxDecoration(
+                color: selected ? brand.heroTile : Colors.transparent,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                icon,
+                size: 26,
+                color: selected ? brand.heroAccent : brand.heroMuted,
+              ),
             ),
-          ],
+          ),
         ),
       ),
     );

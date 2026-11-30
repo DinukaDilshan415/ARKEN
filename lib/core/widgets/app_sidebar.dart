@@ -48,7 +48,8 @@ class AppSidebar extends ConsumerWidget {
 
     return Container(
       width: compact ? compactWidth : wideWidth,
-      color: context.colors.surface,
+      // Dark hero panel in every palette and brightness.
+      color: context.brand.hero,
       child: SafeArea(
         right: false,
         child: Column(
@@ -61,12 +62,13 @@ class AppSidebar extends ConsumerWidget {
                     ? MainAxisAlignment.center
                     : MainAxisAlignment.start,
                 children: [
-                  const ArkenLogo(size: 26),
+                  const ArkenLogo(size: 26, onHero: true),
                   if (!compact) ...[
                     const SizedBox(width: 12),
                     Text(
                       'ARKEN',
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        color: context.brand.onHero,
                         fontWeight: FontWeight.w700,
                         letterSpacing: 4,
                       ),
@@ -85,7 +87,7 @@ class AppSidebar extends ConsumerWidget {
                         backgroundColor: context.colors.primary,
                         fixedSize: const Size(52, 48),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: context.shapes.small,
                         ),
                       ),
                       icon: const Icon(Icons.add_rounded),
@@ -139,7 +141,7 @@ class AppSidebar extends ConsumerWidget {
               ),
             ),
             // Pinned: always reachable, however short the window.
-            const Divider(height: 1),
+            Divider(height: 1, color: context.brand.heroTile),
             Padding(
               padding: EdgeInsets.all(compact ? 10 : 12),
               child: Column(
@@ -181,13 +183,20 @@ class _SectionLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (compact) return const Divider(height: 24, indent: 12, endIndent: 12);
+    if (compact) {
+      return Divider(
+        height: 24,
+        indent: 12,
+        endIndent: 12,
+        color: context.brand.heroTile,
+      );
+    }
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 18, 12, 6),
       child: Text(
         text.toUpperCase(),
         style: Theme.of(context).textTheme.labelSmall?.copyWith(
-          color: context.colors.onSurfaceVariant,
+          color: context.brand.heroMuted,
           fontWeight: FontWeight.w700,
           letterSpacing: 1.6,
         ),
@@ -216,38 +225,27 @@ class _SidebarEntry extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final color = selected
-        ? context.colors.onSurface
-        : context.colors.onSurfaceVariant;
+    final brand = context.brand;
+    final color = selected ? brand.onHeroSelected : brand.onHero;
+    final muted = selected
+        ? brand.onHeroSelected.withValues(alpha: 0.7)
+        : brand.heroMuted;
+    final iconColor = selected ? context.colors.secondary : brand.heroMuted;
     final tile = Material(
-      color: selected ? context.colors.surfaceContainer : Colors.transparent,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: selected
-            ? BorderSide(color: context.colors.outlineVariant)
-            : BorderSide.none,
-      ),
+      color: selected ? brand.heroSelected : Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: context.shapes.small),
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: context.shapes.small,
         onTap: onTap,
         child: SizedBox(
           height: 42,
           child: compact
-              ? Center(
-                  child: Icon(
-                    icon,
-                    color: selected ? context.colors.secondary : color,
-                  ),
-                )
+              ? Center(child: Icon(icon, color: iconColor))
               : Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   child: Row(
                     children: [
-                      Icon(
-                        icon,
-                        size: 20,
-                        color: selected ? context.colors.secondary : color,
-                      ),
+                      Icon(icon, size: 20, color: iconColor),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(
@@ -266,7 +264,7 @@ class _SidebarEntry extends StatelessWidget {
                         Text(
                           '$count',
                           style: theme.textTheme.bodySmall?.copyWith(
-                            color: context.colors.onSurfaceVariant,
+                            color: muted,
                           ),
                         ),
                     ],

@@ -365,12 +365,12 @@ class _FileCard extends StatelessWidget {
                 width: 52,
                 height: 52,
                 decoration: BoxDecoration(
-                  color: context.colors.surface,
-                  borderRadius: BorderRadius.circular(14),
+                  color: context.brand.hero,
+                  borderRadius: context.shapes.card,
                 ),
                 child: Icon(
                   Icons.lock_outline_rounded,
-                  color: context.colors.secondary,
+                  color: context.brand.heroHighlight,
                 ),
               ),
               const SizedBox(width: 16),
@@ -401,12 +401,14 @@ class _FileCard extends StatelessWidget {
                 onPressed: onChoose,
                 style: OutlinedButton.styleFrom(
                   minimumSize: const Size(0, 44),
-                  backgroundColor: context.colors.surface,
-                  foregroundColor: context.colors.secondary,
-                  padding: const EdgeInsets.symmetric(horizontal: 18),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+                  backgroundColor: context.colors.secondary.withValues(
+                    alpha: 0.12,
                   ),
+                  foregroundColor: context.colors.secondary,
+                  side: BorderSide.none,
+                  padding: const EdgeInsets.symmetric(horizontal: 18),
+                  shape: const StadiumBorder(),
+                  textStyle: const TextStyle(fontWeight: FontWeight.w700),
                 ),
                 child: Text(f == null ? 'Choose' : 'Change'),
               ),

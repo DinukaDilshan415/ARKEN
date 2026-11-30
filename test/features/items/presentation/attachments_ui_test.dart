@@ -147,7 +147,7 @@ void main() {
       await tapVisible(tester, find.text('passport_photo.png'));
       await pumpUntilFound(tester, find.byType(InteractiveViewer));
       container.read(vaultControllerProvider.notifier).lock();
-      await pumpUntilFound(tester, find.text('Unlock Vault'));
+      await pumpUntilFound(tester, find.text('Unlock vault'));
       expect(find.byType(InteractiveViewer), findsNothing);
     });
   });
@@ -174,7 +174,7 @@ void main() {
       await tapVisible(tester, find.byTooltip('Remove wrong.png'));
       expect(find.text('wrong.png'), findsNothing);
 
-      await tapVisible(tester, find.text('Save'));
+      await tapVisible(tester, find.text('Save to vault'));
       await pumpUntilFound(tester, find.text('Attachments · 1'));
       expect(find.text('policy.pdf'), findsOneWidget);
       expect(find.textContaining('PDF ·'), findsOneWidget);

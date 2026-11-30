@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:arken/core/router/app_router.dart';
 import 'package:arken/core/router/app_routes.dart';
+import 'package:arken/core/theme/arken_palettes.dart';
 import 'package:arken/core/theme/arken_theme.dart';
 import 'package:arken/core/theme/theme_mode_controller.dart';
 
@@ -61,7 +62,7 @@ void main() {
       final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
       expect(app.themeMode, ThemeMode.light);
       expect(
-        Theme.of(tester.element(find.text('Create your master password')))
+        Theme.of(tester.element(find.text('Choose your master password')))
             .brightness,
         Brightness.light,
       );
@@ -74,13 +75,13 @@ void main() {
       tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
       addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
       await pumpArkenApp(tester, env);
-      final context = tester.element(find.text('Create your master password'));
+      final context = tester.element(find.text('Choose your master password'));
       expect(Theme.of(context).brightness, Brightness.light);
 
       tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
       await tester.pumpAndSettle();
       expect(
-        Theme.of(tester.element(find.text('Create your master password')))
+        Theme.of(tester.element(find.text('Choose your master password')))
             .brightness,
         Brightness.dark,
       );
@@ -127,7 +128,10 @@ void main() {
       expect(brightness(tester), Brightness.light);
       expect(
         Theme.of(tester.element(find.text('APPEARANCE'))).colorScheme.surface,
-        ArkenTheme.lightScheme.surface,
+        ArkenTheme.schemeFor(
+          ArkenPalette.emeraldVault,
+          Brightness.light,
+        ).surface,
       );
       expect(env.prefs.getString('theme_mode'), 'light');
       expect(find.text('Always light'), findsOneWidget);

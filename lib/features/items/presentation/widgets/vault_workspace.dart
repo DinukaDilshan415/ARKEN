@@ -91,7 +91,7 @@ class NoItemSelected extends StatelessWidget {
             height: 72,
             decoration: BoxDecoration(
               color: context.colors.surfaceContainer,
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: context.shapes.card,
               border: Border.all(color: context.colors.outlineVariant),
             ),
             child: Icon(

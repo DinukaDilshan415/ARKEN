@@ -7,7 +7,6 @@ import 'package:arken/features/auth/domain/password_strength.dart';
 import 'package:arken/features/auth/presentation/widgets/strength_meter.dart';
 import 'package:arken/features/items/domain/item_template.dart';
 import 'package:arken/features/items/domain/vault_overview.dart';
-import 'package:arken/core/theme/arken_status_colors.dart';
 
 /// Labeled input generated from a [TemplateField]: keyboard, obscuring,
 /// date picker, password generator and strength meter follow the field's
@@ -123,15 +122,36 @@ class _TemplateFieldInputState extends State<TemplateFieldInput> {
         },
         suffixIcon: f.type == FieldType.date
             ? const Icon(Icons.calendar_today_outlined)
-            : isSecret
-            ? IconButton(
-                tooltip: _obscured ? 'Show ${f.label}' : 'Hide ${f.label}',
-                icon: Icon(
-                  _obscured
-                      ? Icons.visibility_outlined
-                      : Icons.visibility_off_outlined,
-                ),
-                onPressed: () => setState(() => _obscured = !_obscured),
+            : isSecret || generatable
+            ? Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (isSecret)
+                    IconButton(
+                      tooltip: _obscured
+                          ? 'Show ${f.label}'
+                          : 'Hide ${f.label}',
+                      icon: Icon(
+                        _obscured
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined,
+                      ),
+                      onPressed: () => setState(() => _obscured = !_obscured),
+                    ),
+                  // "Generate" sits inside the field, as in the design.
+                  if (generatable)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: FilledButton(
+                        onPressed: _generate,
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(0, 44),
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                        ),
+                        child: const Text('Generate'),
+                      ),
+                    ),
+                ],
               )
             : null,
       ),
@@ -143,26 +163,7 @@ class _TemplateFieldInputState extends State<TemplateFieldInput> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           FormFieldLabel(f.required ? '${f.label} *' : f.label),
-          if (generatable)
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(child: input),
-                const SizedBox(width: 12),
-                OutlinedButton.icon(
-                  onPressed: _generate,
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(0, ArkenTheme.controlHeight),
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    foregroundColor: context.colors.secondary,
-                  ),
-                  icon: const Icon(Icons.autorenew_rounded),
-                  label: const Text('Generate'),
-                ),
-              ],
-            )
-          else
-            input,
+          input,
           if (f.type == FieldType.password &&
               widget.controller.text.isNotEmpty) ...[
             const SizedBox(height: 10),
@@ -184,10 +185,8 @@ class FormFieldLabel extends StatelessWidget {
     padding: const EdgeInsets.only(bottom: 8),
     child: Text(
       text,
-      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-        color: context.colors.onSurfaceVariant,
-        fontWeight: FontWeight.w600,
-      ),
+      style: Theme.of(context).textTheme.titleSmall
+          ?.copyWith(fontWeight: FontWeight.w700),
     ),
   );
 }
@@ -198,32 +197,6 @@ class _InlineStrength extends StatelessWidget {
   final String password;
 
   @override
-  Widget build(BuildContext context) {
-    final strength = estimatePasswordStrength(password);
-    final color = StrengthMeter.colorFor(context, strength);
-    return Row(
-      children: [
-        for (var i = 0; i < 4; i++) ...[
-          Expanded(
-            child: Container(
-              height: 5,
-              decoration: BoxDecoration(
-                color: i < strength.segments
-                    ? color
-                    : context.colors.outlineVariant,
-                borderRadius: BorderRadius.circular(3),
-              ),
-            ),
-          ),
-          const SizedBox(width: 6),
-        ],
-        const SizedBox(width: 4),
-        Text(
-          '${strength.label} · ${password.length} chars',
-          style: Theme.of(context).textTheme.labelLarge
-              ?.copyWith(color: color, fontWeight: FontWeight.w600),
-        ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) =>
+      StrengthMeter(strength: estimatePasswordStrength(password));
 }

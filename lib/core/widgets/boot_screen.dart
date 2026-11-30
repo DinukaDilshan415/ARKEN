@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'package:arken/core/theme/arken_palettes.dart';
 import 'package:arken/core/theme/arken_theme.dart';
 
 import 'arken_logo.dart';
@@ -20,8 +21,14 @@ class BootScreen extends StatelessWidget {
     return MaterialApp(
       title: 'ARKEN',
       debugShowCheckedModeBanner: false,
-      // No Google Fonts here: nothing may be fetched before the app is up.
-      theme: ArkenTheme.dark(useGoogleFonts: false),
+      // Matches the native splash (Midnight dark), which is drawn before
+      // the saved palette is known. No Google Fonts: nothing may be fetched
+      // before the app is up.
+      theme: ArkenTheme.build(
+        ArkenPalette.midnightBlue,
+        Brightness.dark,
+        useGoogleFonts: false,
+      ),
       // Builder: colours must come from the theme above, not this context.
       home: Builder(
         builder: (context) => Scaffold(

@@ -18,7 +18,7 @@ void main() {
 
   testWidgets('without a vault the app opens on step 1', (tester) async {
     await pumpArkenApp(tester, env);
-    expect(find.text('Create your master password'), findsOneWidget);
+    expect(find.text('Choose your master password'), findsOneWidget);
     expect(find.text('Step 1 of 3'), findsOneWidget);
     expect(isButtonEnabled(tester, 'Continue'), isFalse);
   });
@@ -29,25 +29,19 @@ void main() {
     await tester.enterText(field(0), 'abc');
     await tester.pump();
     expect(find.text('Weak'), findsOneWidget);
-    expect(
-      find.bySemanticsLabel('At least 12 characters: not met'),
-      findsOneWidget,
-    );
+    expect(find.bySemanticsLabel('12+ characters: not met'), findsOneWidget);
 
     await tester.enterText(field(0), _good);
     await tester.pump();
     expect(find.text('Very strong'), findsOneWidget);
-    expect(
-      find.bySemanticsLabel('At least 12 characters: met'),
-      findsOneWidget,
-    );
-    expect(find.bySemanticsLabel('Numbers and symbols: met'), findsOneWidget);
-    expect(find.bySemanticsLabel('Passwords match: not met'), findsOneWidget);
+    expect(find.bySemanticsLabel('12+ characters: met'), findsOneWidget);
+    expect(find.bySemanticsLabel('Numbers & symbols: met'), findsOneWidget);
+    expect(find.bySemanticsLabel('Both match: not met'), findsOneWidget);
     expect(isButtonEnabled(tester, 'Continue'), isFalse);
 
     await tester.enterText(field(1), _good);
     await tester.pump();
-    expect(find.bySemanticsLabel('Passwords match: met'), findsOneWidget);
+    expect(find.bySemanticsLabel('Both match: met'), findsOneWidget);
     expect(isButtonEnabled(tester, 'Continue'), isTrue);
 
     await tester.enterText(field(1), '${_good}x');
@@ -75,7 +69,7 @@ void main() {
     await tester.enterText(field(1), _good);
     await tester.pump();
     await tapVisible(tester, find.text('Continue'));
-    await pumpUntilFound(tester, find.text('Save your Recovery Kit'));
+    await pumpUntilFound(tester, find.text('Your Recovery Kit'));
 
     // Step 2: nothing saved yet; key shown as 13 groups of 4.
     expect(find.text('Step 2 of 3'), findsOneWidget);
@@ -85,7 +79,7 @@ void main() {
     );
     expect(groups, findsNWidgets(13));
 
-    const cta = 'Continue to set up fingerprint';
+    const cta = 'Set up fingerprint';
     expect(isButtonEnabled(tester, cta), isFalse);
     await tapVisible(tester, find.byType(Checkbox));
     await tester.pump();
@@ -101,7 +95,7 @@ void main() {
     // Step 3
     expect(find.text('Unlock with fingerprint'), findsOneWidget);
     await tapVisible(tester, find.text('Enable fingerprint unlock'));
-    await pumpUntilFound(tester, find.text('Your Vault'));
+    await pumpUntilFound(tester, find.text('Your vault'));
     expect(container.read(vaultControllerProvider).biometricsEnabled, isTrue);
   });
 
@@ -111,11 +105,11 @@ void main() {
     await tester.enterText(field(1), _good);
     await tester.pump();
     await tapVisible(tester, find.text('Continue'));
-    await pumpUntilFound(tester, find.text('Save your Recovery Kit'));
+    await pumpUntilFound(tester, find.text('Your Recovery Kit'));
 
     await tapVisible(tester, find.byTooltip('Back'));
     await tester.pumpAndSettle();
-    expect(find.text('Create your master password'), findsOneWidget);
+    expect(find.text('Choose your master password'), findsOneWidget);
     expect(container.read(vaultControllerProvider).hasVault, isFalse);
   });
 
@@ -128,14 +122,14 @@ void main() {
     await tester.enterText(field(1), _good);
     await tester.pump();
     await tapVisible(tester, find.text('Continue'));
-    await pumpUntilFound(tester, find.text('Save your Recovery Kit'));
+    await pumpUntilFound(tester, find.text('Your Recovery Kit'));
     await tapVisible(tester, find.byType(Checkbox));
     await tester.pump();
-    await tapVisible(tester, find.text('Continue to set up fingerprint'));
+    await tapVisible(tester, find.text('Set up fingerprint'));
     await pumpUntilFound(tester, find.text('Step 3 of 3'));
 
     expect(find.text('Finish'), findsOneWidget);
     await tapVisible(tester, find.text('Finish'));
-    await pumpUntilFound(tester, find.text('Your Vault'));
+    await pumpUntilFound(tester, find.text('Your vault'));
   });
 }

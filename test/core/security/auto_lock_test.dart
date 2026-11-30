@@ -65,7 +65,7 @@ void main() {
       expect(unlocked(), isTrue);
       await tester.pump(const Duration(seconds: 15));
       expect(unlocked(), isFalse);
-      await pumpUntilFound(tester, find.text('Unlock Vault'));
+      await pumpUntilFound(tester, find.text('Unlock vault'));
     });
 
     testWidgets('taps reset the timer', (tester) async {
@@ -116,7 +116,7 @@ void main() {
       await background(tester);
       expect(unlocked(), isFalse);
       await foreground(tester);
-      await pumpUntilFound(tester, find.text('Unlock Vault'));
+      await pumpUntilFound(tester, find.text('Unlock vault'));
     });
 
     testWidgets('only switching focus (inactive) does not lock', (

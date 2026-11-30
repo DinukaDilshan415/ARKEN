@@ -34,7 +34,7 @@ class SettingsSection extends StatelessWidget {
         Container(
           decoration: BoxDecoration(
             color: context.colors.surfaceContainer,
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: context.shapes.card,
             border: Border.all(color: context.colors.outlineVariant),
           ),
           clipBehavior: Clip.antiAlias,
@@ -89,7 +89,7 @@ class SettingsTile extends StatelessWidget {
                 height: 40,
                 decoration: BoxDecoration(
                   color: context.colors.surface,
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: context.shapes.small,
                 ),
                 child: Icon(
                   icon,

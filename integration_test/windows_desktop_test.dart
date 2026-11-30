@@ -128,7 +128,7 @@ void main() {
     await tapVisible(tester, find.text('Edit'));
     await pumpUntilFound(tester, find.text('Edit item'));
     await _screenshot(tester, '4_edit');
-    await tapVisible(tester, find.text('Cancel'));
+    await tapVisible(tester, find.byTooltip('Cancel'));
     await pumpUntilFound(tester, find.text('Move to trash'));
 
     // Compact sidebar.
@@ -150,7 +150,7 @@ void main() {
     await tester.pump();
     await pumpUntilFound(tester, inSidebar('Lock vault'));
     await tapVisible(tester, inSidebar('Lock vault'));
-    await pumpUntilFound(tester, find.text('Unlock Vault'));
+    await pumpUntilFound(tester, find.text('Unlock vault'));
     expect(container.read(vaultControllerProvider).isUnlocked, isFalse);
     expect(container.read(appRouterProvider).state.matchedLocation, '/unlock');
 

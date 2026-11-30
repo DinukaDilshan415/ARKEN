@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:arken/core/theme/arken_status_colors.dart';
 
@@ -7,17 +9,22 @@ class AttachButton extends StatelessWidget {
 
   final VoidCallback onPressed;
 
+  static const _height = 64.0;
+
   @override
   Widget build(BuildContext context) {
+    // Shaped like a control: a pill with pill shapes, else rounded.
+    final radius = math.min(context.shapes.controlRadius, _height / 2);
     return CustomPaint(
       painter: _DashedBorderPainter(
         context.colors.onSurfaceVariant.withValues(alpha: 0.5),
+        radius,
       ),
       child: InkWell(
         onTap: onPressed,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(radius),
         child: SizedBox(
-          height: 64,
+          height: _height,
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -39,9 +46,10 @@ class AttachButton extends StatelessWidget {
 }
 
 class _DashedBorderPainter extends CustomPainter {
-  const _DashedBorderPainter(this.color);
+  const _DashedBorderPainter(this.color, this.radius);
 
   final Color color;
+  final double radius;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -51,7 +59,7 @@ class _DashedBorderPainter extends CustomPainter {
       ..strokeWidth = 1.2;
     final path = Path()
       ..addRRect(
-        RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(16)),
+        RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(radius)),
       );
     for (final metric in path.computeMetrics()) {
       for (var d = 0.0; d < metric.length; d += 10) {
@@ -62,5 +70,5 @@ class _DashedBorderPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_DashedBorderPainter oldDelegate) =>
-      oldDelegate.color != color;
+      oldDelegate.color != color || oldDelegate.radius != radius;
 }

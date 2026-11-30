@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:arken/core/theme/arken_status_colors.dart';
 
-/// Rounded dark card used throughout the backup screens.
+/// Rounded card used throughout the backup screens.
 class BackupCard extends StatelessWidget {
   const BackupCard({
     super.key,
@@ -25,7 +25,7 @@ class BackupCard extends StatelessWidget {
     padding: padding,
     decoration: BoxDecoration(
       color: color ?? context.colors.surfaceContainer,
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(context.shapes.cardRadius + 4),
       border: Border.all(
         color:
             borderColor ??
@@ -41,10 +41,18 @@ class BackupCard extends StatelessWidget {
 
 /// Big number with a label underneath ("128 / items").
 class StatTile extends StatelessWidget {
-  const StatTile({super.key, required this.value, required this.label});
+  const StatTile({
+    super.key,
+    required this.value,
+    required this.label,
+    this.onHero = false,
+  });
 
   final String value;
   final String label;
+
+  /// Raised tile inside a dark hero card.
+  final bool onHero;
 
   @override
   Widget build(BuildContext context) {
@@ -52,10 +60,13 @@ class StatTile extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 6),
       decoration: BoxDecoration(
-        color: context.colors.surface,
-        borderRadius: BorderRadius.circular(14),
+        color: onHero ? context.brand.heroTile : context.colors.surface,
+        borderRadius: context.shapes.card,
       ),
       child: Column(
+        crossAxisAlignment: onHero
+            ? CrossAxisAlignment.start
+            : CrossAxisAlignment.center,
         children: [
           FittedBox(
             fit: BoxFit.scaleDown,
@@ -63,14 +74,17 @@ class StatTile extends StatelessWidget {
               value,
               maxLines: 1,
               style: theme.textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.w700,
+                color: onHero ? context.brand.onHero : null,
+                fontWeight: FontWeight.w800,
               ),
             ),
           ),
           Text(
             label,
             style: theme.textTheme.bodyMedium?.copyWith(
-              color: context.colors.onSurfaceVariant,
+              color: onHero
+                  ? context.brand.heroMuted
+                  : context.colors.onSurfaceVariant,
             ),
           ),
         ],
@@ -96,10 +110,10 @@ class StatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-    decoration: BoxDecoration(
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+    decoration: ShapeDecoration(
       color: background ?? context.status.warningContainer,
-      borderRadius: BorderRadius.circular(10),
+      shape: const StadiumBorder(),
     ),
     child: Text(
       text,
@@ -135,16 +149,21 @@ class OptionCard<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    // Cards without inline fields turn into the dark hero when chosen.
+    final hero = selected && child == null;
+    final brand = context.brand;
     return Material(
-      color: context.colors.surfaceContainer,
+      color: hero ? brand.hero : context.colors.surfaceContainer,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: BorderSide(
-          color: selected
-              ? context.colors.primary
-              : context.colors.outlineVariant,
-          width: selected ? 1.5 : 1,
-        ),
+        borderRadius: BorderRadius.circular(context.shapes.cardRadius + 4),
+        side: hero
+            ? BorderSide.none
+            : BorderSide(
+                color: selected
+                    ? context.colors.primary
+                    : context.colors.outlineVariant,
+                width: selected ? 1.5 : 1,
+              ),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -157,7 +176,12 @@ class OptionCard<T> extends StatelessWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Radio<T>(value: value),
+                  Radio<T>(
+                    value: value,
+                    fillColor: hero
+                        ? WidgetStatePropertyAll(brand.heroHighlight)
+                        : null,
+                  ),
                   const SizedBox(width: 4),
                   Expanded(
                     child: Padding(
@@ -168,7 +192,8 @@ class OptionCard<T> extends StatelessWidget {
                           Text(
                             title,
                             style: theme.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w600,
+                              color: hero ? brand.onHero : null,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                           if (description != null) ...[
@@ -176,7 +201,9 @@ class OptionCard<T> extends StatelessWidget {
                             Text(
                               description!,
                               style: theme.textTheme.bodyMedium?.copyWith(
-                                color: context.colors.onSurfaceVariant,
+                                color: hero
+                                    ? brand.heroMuted
+                                    : context.colors.onSurfaceVariant,
                                 height: 1.4,
                               ),
                             ),
@@ -254,6 +281,8 @@ class SecretInput extends StatelessWidget {
         ?.copyWith(letterSpacing: 1.5),
     decoration: InputDecoration(
       hintText: hint,
+      hintStyle: Theme.of(context).textTheme.titleMedium
+          ?.copyWith(color: context.colors.onSurfaceVariant),
       errorText: errorText,
       fillColor: context.colors.surface,
     ),

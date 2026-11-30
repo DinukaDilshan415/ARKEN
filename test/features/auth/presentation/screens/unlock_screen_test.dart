@@ -23,12 +23,15 @@ void main() {
     await pumpArkenApp(tester, env, meta: meta);
     expect(find.text('ARKEN'), findsOneWidget);
     expect(find.text('Master password'), findsOneWidget);
-    expect(find.text('Unlock Vault'), findsOneWidget);
-    expect(find.text('Forgot password?'), findsOneWidget);
-    expect(find.text('Restore from backup'), findsOneWidget);
-    expect(find.text('Encrypted · stored only on this device'), findsOneWidget);
+    expect(find.text('Unlock vault'), findsOneWidget);
+    expect(find.text('Use Recovery Kit'), findsOneWidget);
+    expect(find.text('Restore backup'), findsOneWidget);
+    expect(
+      find.text('Stored only on this device · never uploaded'),
+      findsOneWidget,
+    );
     // Biometrics not enabled yet.
-    expect(find.text('Unlock with fingerprint'), findsNothing);
+    expect(find.byTooltip('Unlock with fingerprint'), findsNothing);
   });
 
   testWidgets('password visibility toggles', (tester) async {
@@ -42,7 +45,7 @@ void main() {
 
   testWidgets('empty password shows an error', (tester) async {
     await pumpArkenApp(tester, env, meta: meta);
-    await tester.tap(find.text('Unlock Vault'));
+    await tester.tap(find.text('Unlock vault'));
     await tester.pump();
     expect(find.text('Enter your master password'), findsOneWidget);
   });
@@ -50,7 +53,7 @@ void main() {
   testWidgets('wrong password shows an error and stays locked', (tester) async {
     final container = await pumpArkenApp(tester, env, meta: meta);
     await tester.enterText(find.byType(TextField), 'not my password');
-    await tester.tap(find.text('Unlock Vault'));
+    await tester.tap(find.text('Unlock vault'));
     await pumpUntilFound(tester, find.text('Incorrect master password'));
     expect(container.read(vaultControllerProvider).isUnlocked, isFalse);
   });
@@ -58,8 +61,8 @@ void main() {
   testWidgets('correct password opens the dashboard', (tester) async {
     final container = await pumpArkenApp(tester, env, meta: meta);
     await tester.enterText(find.byType(TextField), _password);
-    await tester.tap(find.text('Unlock Vault'));
-    await pumpUntilFound(tester, find.text('Your Vault'));
+    await tester.tap(find.text('Unlock vault'));
+    await pumpUntilFound(tester, find.text('Your vault'));
     expect(container.read(vaultControllerProvider).isUnlocked, isTrue);
   });
 
@@ -67,20 +70,20 @@ void main() {
     tester,
   ) async {
     await pumpArkenApp(tester, env, meta: meta);
-    await tester.tap(find.text('Forgot password?'));
+    await tester.tap(find.text('Use Recovery Kit'));
     await tester.pumpAndSettle();
     expect(find.text('Recover vault'), findsWidgets);
     await tester.tap(find.text('Back to unlock'));
     await tester.pumpAndSettle();
-    expect(find.text('Unlock Vault'), findsOneWidget);
+    expect(find.text('Unlock vault'), findsOneWidget);
   });
 
   testWidgets('"Restore from backup" explains it needs an unlocked vault', (
     tester,
   ) async {
     await pumpArkenApp(tester, env, meta: meta);
-    await tester.ensureVisible(find.text('Restore from backup'));
-    await tester.tap(find.text('Restore from backup'));
+    await tester.ensureVisible(find.text('Restore backup'));
+    await tester.tap(find.text('Restore backup'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Unlock your vault first'), findsOneWidget);
     await tester.tap(find.text('OK'));
@@ -101,9 +104,9 @@ void main() {
       final bioMeta = (await tester.runAsync(withBiometrics))!;
       final container = await pumpArkenApp(tester, env, meta: bioMeta);
 
-      expect(find.text('Unlock with fingerprint'), findsOneWidget);
-      await tester.tap(find.text('Unlock with fingerprint'));
-      await pumpUntilFound(tester, find.text('Your Vault'));
+      expect(find.byTooltip('Unlock with fingerprint'), findsOneWidget);
+      await tester.tap(find.byTooltip('Unlock with fingerprint'));
+      await pumpUntilFound(tester, find.text('Your vault'));
       expect(container.read(vaultControllerProvider).isUnlocked, isTrue);
     });
 
@@ -112,11 +115,11 @@ void main() {
       env.biometrics.approve = false;
       final container = await pumpArkenApp(tester, env, meta: bioMeta);
 
-      await tester.tap(find.text('Unlock with fingerprint'));
+      await tester.tap(find.byTooltip('Unlock with fingerprint'));
       await tester.runAsync(() => Future<void>.delayed(Duration.zero));
       await tester.pumpAndSettle();
       expect(container.read(vaultControllerProvider).isUnlocked, isFalse);
-      expect(find.text('Unlock Vault'), findsOneWidget);
+      expect(find.text('Unlock vault'), findsOneWidget);
     });
 
     testWidgets('invalidated key hides the button and explains why', (
@@ -126,9 +129,9 @@ void main() {
       env.biometrics.invalidated = true;
       await pumpArkenApp(tester, env, meta: bioMeta);
 
-      await tester.tap(find.text('Unlock with fingerprint'));
+      await tester.tap(find.byTooltip('Unlock with fingerprint'));
       await pumpUntilFound(tester, find.textContaining('was reset'));
-      expect(find.text('Unlock with fingerprint'), findsNothing);
+      expect(find.byTooltip('Unlock with fingerprint'), findsNothing);
     });
   });
 }

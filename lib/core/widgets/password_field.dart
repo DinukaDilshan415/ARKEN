@@ -18,7 +18,11 @@ class PasswordField extends StatefulWidget {
     this.textInputAction = TextInputAction.done,
     this.onChanged,
     this.onSubmitted,
+    this.showLabel = true,
   });
+
+  /// When false, [label] becomes the hint inside the field instead.
+  final bool showLabel;
 
   final String label;
   final TextEditingController controller;
@@ -44,14 +48,15 @@ class _PasswordFieldState extends State<PasswordField> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          widget.label,
-          style: theme.textTheme.titleSmall?.copyWith(
-            color: context.colors.onSurfaceVariant,
-            fontWeight: FontWeight.w600,
+        if (widget.showLabel) ...[
+          Text(
+            widget.label,
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
           ),
-        ),
-        const SizedBox(height: 10),
+          const SizedBox(height: 10),
+        ],
         TextField(
           controller: widget.controller,
           autofocus: widget.autofocus,
@@ -68,19 +73,32 @@ class _PasswordFieldState extends State<PasswordField> {
           onChanged: widget.onChanged,
           onSubmitted: widget.onSubmitted,
           decoration: InputDecoration(
+            hintText: widget.showLabel ? null : widget.label,
+            hintStyle: theme.textTheme.titleMedium?.copyWith(
+              color: context.colors.onSurfaceVariant,
+            ),
             errorText: widget.errorText,
             prefixIcon: widget.showLockIcon
                 ? const Icon(Icons.lock_outline_rounded)
                 : null,
             suffixIcon: widget.showVisibilityToggle
-                ? IconButton(
-                    tooltip: _obscured ? 'Show password' : 'Hide password',
-                    icon: Icon(
-                      _obscured
-                          ? Icons.visibility_outlined
-                          : Icons.visibility_off_outlined,
+                ? Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: IconButton(
+                      style: IconButton.styleFrom(
+                        backgroundColor: context.colors.secondary.withValues(
+                          alpha: 0.12,
+                        ),
+                        foregroundColor: context.colors.secondary,
+                      ),
+                      tooltip: _obscured ? 'Show password' : 'Hide password',
+                      icon: Icon(
+                        _obscured
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined,
+                      ),
+                      onPressed: () => setState(() => _obscured = !_obscured),
                     ),
-                    onPressed: () => setState(() => _obscured = !_obscured),
                   )
                 : null,
           ),

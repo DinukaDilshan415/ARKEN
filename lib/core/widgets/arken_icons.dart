@@ -17,3 +17,18 @@ IconData arkenIcon(String name) => switch (name) {
   'apps' => Icons.grid_view_rounded,
   _ => Icons.folder_outlined,
 };
+
+/// Bolder, filled icons for the dashboard category tiles, by category id.
+IconData categoryTileIcon(String categoryId) => switch (categoryId) {
+  'passwords' => Icons.password_rounded,
+  'finance' => Icons.account_balance_wallet_rounded,
+  'identity' => Icons.badge_rounded,
+  'documents' => Icons.folder_copy_rounded,
+  'education' => Icons.school_rounded,
+  'vehicles' => Icons.directions_car_filled_rounded,
+  'medical' => Icons.medical_services_rounded,
+  'notes' => Icons.sticky_note_2_rounded,
+  'keys' => Icons.wifi_password_rounded,
+  'all' => Icons.grid_view_rounded,
+  _ => Icons.folder_rounded,
+};

@@ -1,13 +1,17 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'package:arken/core/theme/arken_colors.dart';
+import 'package:arken/core/theme/arken_status_colors.dart';
 
 /// The ARKEN mark: a solid "A" with a keyhole in its opening.
 class ArkenLogo extends StatelessWidget {
-  const ArkenLogo({super.key, this.size = 84});
+  const ArkenLogo({super.key, this.size = 84, this.onHero = false});
 
   /// Height of the mark; the width is ~1.04x the height.
   final double size;
+
+  /// Use the colours for a dark hero panel (sidebar) instead of the page.
+  final bool onHero;
 
   @override
   Widget build(BuildContext context) {
@@ -16,7 +20,10 @@ class ArkenLogo extends StatelessWidget {
       image: true,
       child: CustomPaint(
         size: Size(size * 1.04, size),
-        painter: const ArkenLogoPainter(),
+        painter: ArkenLogoPainter(
+          color: onHero ? context.brand.logoOnHero : context.brand.logo,
+          keyhole: context.brand.logoKeyhole,
+        ),
       ),
     );
   }
@@ -25,7 +32,13 @@ class ArkenLogo extends StatelessWidget {
 /// Paints the mark into any [Size] with a ~1.04:1 aspect ratio. Public so the
 /// branding script can render app icons and splash images from it.
 class ArkenLogoPainter extends CustomPainter {
-  const ArkenLogoPainter();
+  const ArkenLogoPainter({
+    this.color = ArkenColors.primary,
+    this.keyhole = ArkenColors.accentText,
+  });
+
+  final Color color;
+  final Color keyhole;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -45,12 +58,12 @@ class ArkenLogoPainter extends CustomPainter {
       ..close();
     canvas.drawPath(
       Path.combine(PathOperation.difference, outer, notch),
-      Paint()..color = ArkenColors.primary,
+      Paint()..color = color,
     );
 
     // Keyhole: round head and a slightly flared stem.
-    final keyhole = Paint()..color = ArkenColors.accentText;
-    canvas.drawCircle(Offset(w * 0.5, h * 0.71), w * 0.08, keyhole);
+    final keyholePaint = Paint()..color = keyhole;
+    canvas.drawCircle(Offset(w * 0.5, h * 0.71), w * 0.08, keyholePaint);
     canvas.drawPath(
       Path()
         ..moveTo(w * 0.47, h * 0.74)
@@ -58,10 +71,11 @@ class ArkenLogoPainter extends CustomPainter {
         ..lineTo(w * 0.56, h)
         ..lineTo(w * 0.44, h)
         ..close(),
-      keyhole,
+      keyholePaint,
     );
   }
 
   @override
-  bool shouldRepaint(ArkenLogoPainter oldDelegate) => false;
+  bool shouldRepaint(ArkenLogoPainter oldDelegate) =>
+      oldDelegate.color != color || oldDelegate.keyhole != keyhole;
 }

@@ -50,7 +50,7 @@ class _AttachmentsSectionState extends ConsumerState<AttachmentsSection> {
     return Container(
       decoration: BoxDecoration(
         color: context.colors.surfaceContainer,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: context.shapes.card,
         border: Border.all(color: context.colors.outlineVariant),
       ),
       clipBehavior: Clip.antiAlias,

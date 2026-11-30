@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:arken/core/router/navigation.dart';
+import 'package:arken/core/widgets/hero_segmented.dart';
 import 'package:arken/core/widgets/page_header.dart';
 import 'package:arken/core/widgets/search_field.dart';
 import 'package:arken/core/widgets/square_icon_button.dart';
@@ -142,133 +143,154 @@ class _ItemListPaneState extends ConsumerState<ItemListPane> {
     final count = inCategory.length;
     final pad = widget.embedded ? 16.0 : 20.0;
 
-    Widget chip(String label, ListFilter filter) => Padding(
-      padding: const EdgeInsets.only(right: 10),
-      child: ChoiceChip(
-        label: Text(label),
-        selected: view.filter == filter,
-        showCheckmark: false,
-        onSelected: (_) => notifier.setFilter(filter),
+    final empty = Padding(
+      padding: const EdgeInsets.only(top: 48),
+      child: Center(
+        child: Text(
+          inCategory.isEmpty
+              ? 'No ${category.name.toLowerCase()} yet'
+              : 'Nothing matches',
+          style: theme.textTheme.bodyLarge?.copyWith(
+            color: context.colors.onSurfaceVariant,
+          ),
+        ),
       ),
     );
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: EdgeInsets.fromLTRB(pad, 16, pad, 0),
-          child: Row(
+    return CustomScrollView(
+      slivers: [
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(pad, 16, pad, 16),
+          sliver: SliverList.list(
             children: [
-              if (!widget.embedded) ...[
-                const BackSquareButton(),
-                const SizedBox(width: 16),
-              ],
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
+              Row(
+                children: [
+                  if (!widget.embedded) ...[
+                    const BackSquareButton(),
+                    const SizedBox(width: 14),
+                  ],
+                  Expanded(
+                    child: Text(
                       category.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                      style:
+                          (widget.embedded
+                                  ? theme.textTheme.headlineSmall
+                                  : theme.textTheme.headlineMedium)
+                              ?.copyWith(fontWeight: FontWeight.w800),
                     ),
-                    Text(
-                      '$count ${count == 1 ? 'item' : 'items'}',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: context.colors.onSurfaceVariant,
+                  ),
+                  SquareIconButton(
+                    icon: Icons.swap_vert_rounded,
+                    size: 40,
+                    background: Colors.transparent,
+                    tooltip: view.sort == ListSort.recent
+                        ? 'Sorted by recent · tap for A–Z'
+                        : 'Sorted A–Z · tap for recent',
+                    onPressed: notifier.toggleSort,
+                  ),
+                  const SizedBox(width: 6),
+                  _CountBadge(count: count),
+                  if (widget.embedded) ...[
+                    const SizedBox(width: 8),
+                    SquareIconButton(
+                      icon: Icons.add_rounded,
+                      size: 40,
+                      background: context.colors.primary,
+                      color: context.colors.onPrimary,
+                      tooltip: 'Add to ${category.name}',
+                      onPressed: () => VaultNav.add(
+                        context,
+                        templateId: category.defaultTemplateId,
                       ),
                     ),
                   ],
-                ),
+                ],
               ),
-              SquareIconButton(
-                icon: Icons.swap_vert_rounded,
-                bordered: true,
-                size: widget.embedded ? 40 : 48,
-                tooltip: view.sort == ListSort.recent
-                    ? 'Sorted by recent · tap for A–Z'
-                    : 'Sorted A–Z · tap for recent',
-                onPressed: notifier.toggleSort,
+              const SizedBox(height: 18),
+              SearchField(
+                hint: 'Search ${category.name.toLowerCase()}',
+                controller: _search,
+                onChanged: notifier.setQuery,
               ),
-              if (widget.embedded) ...[
-                const SizedBox(width: 8),
-                SquareIconButton(
-                  icon: Icons.add_rounded,
-                  size: 40,
-                  background: context.colors.primary,
-                  color: context.colors.onPrimary,
-                  tooltip: 'Add to ${category.name}',
-                  onPressed: () => VaultNav.add(
+              const SizedBox(height: 14),
+              HeroSegmented<ListFilter>(
+                selected: view.filter,
+                onSelected: notifier.setFilter,
+                segments: [
+                  (ListFilter.all, 'All'),
+                  (ListFilter.favourites, 'Favourites'),
+                  if (hasPasswords)
+                    (ListFilter.weak, 'Weak · ${weakIds.length}'),
+                  (ListFilter.recent, 'Recent'),
+                ],
+              ),
+            ],
+          ),
+        ),
+        if (shown.isEmpty)
+          SliverToBoxAdapter(child: empty)
+        else
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(
+              pad,
+              0,
+              pad,
+              widget.embedded ? 16 : 120,
+            ),
+            sliver: ItemListCard(
+              itemCount: shown.length,
+              itemBuilder: (context, i) {
+                final item = shown[i];
+                return ItemTile(
+                  item: item,
+                  template: templates[item.templateId],
+                  weak: weakIds.contains(item.id),
+                  selected: item.id == widget.selectedItemId,
+                  onTap: () => VaultNav.item(
                     context,
-                    templateId: category.defaultTemplateId,
+                    item.id,
+                    inCategory: widget.embedded ? category.id : null,
                   ),
-                ),
-              ],
-            ],
+                );
+              },
+            ),
           ),
-        ),
-        Padding(
-          padding: EdgeInsets.fromLTRB(pad, 16, pad, 12),
-          child: SearchField(
-            hint: 'Search ${category.name.toLowerCase()}',
-            controller: _search,
-            onChanged: notifier.setQuery,
-          ),
-        ),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: EdgeInsets.symmetric(horizontal: pad),
-          child: Row(
-            children: [
-              chip('All', ListFilter.all),
-              chip('Favourites', ListFilter.favourites),
-              if (hasPasswords)
-                chip('Weak · ${weakIds.length}', ListFilter.weak),
-              chip('Recent', ListFilter.recent),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-        Expanded(
-          child: shown.isEmpty
-              ? Center(
-                  child: Text(
-                    inCategory.isEmpty
-                        ? 'No ${category.name.toLowerCase()} yet'
-                        : 'Nothing matches',
-                    style: theme.textTheme.bodyLarge?.copyWith(
-                      color: context.colors.onSurfaceVariant,
-                    ),
-                  ),
-                )
-              : ListView.builder(
-                  padding: EdgeInsets.fromLTRB(
-                    pad,
-                    0,
-                    pad,
-                    widget.embedded ? 16 : 120,
-                  ),
-                  itemCount: shown.length,
-                  itemBuilder: (context, i) {
-                    final item = shown[i];
-                    return ItemTile(
-                      item: item,
-                      template: templates[item.templateId],
-                      weak: weakIds.contains(item.id),
-                      selected: item.id == widget.selectedItemId,
-                      onTap: () => VaultNav.item(
-                        context,
-                        item.id,
-                        inCategory: widget.embedded ? category.id : null,
-                      ),
-                    );
-                  },
-                ),
-        ),
       ],
+    );
+  }
+}
+
+/// Tinted pill with the item count ("24").
+class _CountBadge extends StatelessWidget {
+  const _CountBadge({required this.count});
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Semantics(
+      container: true,
+      label: '$count ${count == 1 ? 'item' : 'items'}',
+      excludeSemantics: true,
+      child: Container(
+        constraints: const BoxConstraints(minWidth: 48),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: ShapeDecoration(
+          color: Color.alphaBlend(
+            c.secondary.withValues(alpha: 0.13),
+            c.surface,
+          ),
+          shape: const StadiumBorder(),
+        ),
+        child: Text(
+          '$count',
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.titleMedium
+              ?.copyWith(color: c.secondary, fontWeight: FontWeight.w700),
+        ),
+      ),
     );
   }
 }

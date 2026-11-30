@@ -26,9 +26,9 @@ void main() {
       return c;
     }
 
-    test('defaults to Emerald Vault', () async {
+    test('defaults to Midnight Blue', () async {
       final c = await containerWith({});
-      expect(c.read(paletteProvider), ArkenPalette.emeraldVault);
+      expect(c.read(paletteProvider), ArkenPalette.midnightBlue);
     });
 
     test('loads the saved palette', () async {
@@ -38,17 +38,17 @@ void main() {
       }
     });
 
-    test('unknown saved values fall back to Emerald Vault', () async {
+    test('unknown saved values fall back to Midnight Blue', () async {
       final c = await containerWith({'theme_palette': 'sepia'});
-      expect(c.read(paletteProvider), ArkenPalette.emeraldVault);
+      expect(c.read(paletteProvider), ArkenPalette.midnightBlue);
     });
 
     test('select updates state and persists', () async {
       final c = await containerWith({});
-      await c.read(paletteProvider.notifier).select(ArkenPalette.midnightBlue);
-      expect(c.read(paletteProvider), ArkenPalette.midnightBlue);
+      await c.read(paletteProvider.notifier).select(ArkenPalette.emeraldVault);
+      expect(c.read(paletteProvider), ArkenPalette.emeraldVault);
       final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getString('theme_palette'), 'midnightBlue');
+      expect(prefs.getString('theme_palette'), 'emeraldVault');
     });
   });
 
@@ -58,14 +58,14 @@ void main() {
 
     testWidgets('starts with the saved palette and its shapes', (tester) async {
       env = await tester.runAsync(
-        () => TestEnv.create(preferences: {'theme_palette': 'midnightBlue'}),
+        () => TestEnv.create(preferences: {'theme_palette': 'emeraldVault'}),
       ) as TestEnv;
       await pumpArkenApp(tester, env);
       final theme = Theme.of(
         tester.element(find.text('Choose your master password')),
       );
-      expect(theme.colorScheme.primary, const Color(0xFF2563EB));
-      expect(theme.extension<ArkenShapes>(), ArkenShapes.midnight);
+      expect(theme.colorScheme.primary, const Color(0xFF0F766E));
+      expect(theme.extension<ArkenShapes>(), ArkenShapes.emerald);
     });
   });
 
@@ -97,46 +97,46 @@ void main() {
         )
         .selected;
 
-    testWidgets('shows both palettes with Emerald Vault selected', (
+    testWidgets('shows both palettes with Midnight Blue selected', (
       tester,
     ) async {
       await openSettings(tester);
       expect(find.byType(PalettePreviewCard), findsNWidgets(2));
       expect(find.text('Midnight Blue'), findsOneWidget);
       expect(find.text('Emerald Vault'), findsOneWidget);
-      expect(isSelected(tester, ArkenPalette.emeraldVault), isTrue);
-      expect(isSelected(tester, ArkenPalette.midnightBlue), isFalse);
-      expect(theme(tester).colorScheme.primary, const Color(0xFF0F766E));
-      expect(theme(tester).extension<ArkenShapes>()!.pill, isTrue);
+      expect(isSelected(tester, ArkenPalette.midnightBlue), isTrue);
+      expect(isSelected(tester, ArkenPalette.emeraldVault), isFalse);
+      expect(theme(tester).colorScheme.primary, const Color(0xFF2563EB));
+      expect(theme(tester).extension<ArkenShapes>()!.pill, isFalse);
       // The mode control sits under the cards.
       expect(find.byType(SegmentedButton<ThemeMode>), findsOneWidget);
     });
 
-    testWidgets('choosing Midnight Blue restyles the app and is saved', (
+    testWidgets('choosing Emerald Vault restyles the app and is saved', (
       tester,
     ) async {
       await openSettings(tester);
-      await tapVisible(tester, find.text('Midnight Blue'));
+      await tapVisible(tester, find.text('Emerald Vault'));
       await tester.runAsync(() => Future<void>.delayed(Duration.zero));
       await tester.pumpAndSettle();
 
-      expect(isSelected(tester, ArkenPalette.midnightBlue), isTrue);
-      expect(theme(tester).colorScheme.primary, const Color(0xFF2563EB));
-      expect(theme(tester).colorScheme.surface, const Color(0xFF0B0F14));
-      expect(theme(tester).extension<ArkenShapes>(), ArkenShapes.midnight);
-      expect(env.prefs.getString('theme_palette'), 'midnightBlue');
-      expect(container.read(paletteProvider), ArkenPalette.midnightBlue);
+      expect(isSelected(tester, ArkenPalette.emeraldVault), isTrue);
+      expect(theme(tester).colorScheme.primary, const Color(0xFF0F766E));
+      expect(theme(tester).colorScheme.surface, const Color(0xFF0B1512));
+      expect(theme(tester).extension<ArkenShapes>(), ArkenShapes.emerald);
+      expect(env.prefs.getString('theme_palette'), 'emeraldVault');
+      expect(container.read(paletteProvider), ArkenPalette.emeraldVault);
     });
 
     testWidgets('palette and mode combine', (tester) async {
       await openSettings(tester);
       await tapVisible(tester, find.text('Light'));
       await tester.pumpAndSettle();
-      expect(theme(tester).colorScheme.surface, const Color(0xFFF6F4EE));
-
-      await tapVisible(tester, find.text('Midnight Blue'));
-      await tester.pumpAndSettle();
       expect(theme(tester).colorScheme.surface, const Color(0xFFF8FAFC));
+
+      await tapVisible(tester, find.text('Emerald Vault'));
+      await tester.pumpAndSettle();
+      expect(theme(tester).colorScheme.surface, const Color(0xFFF6F4EE));
       expect(env.prefs.getString('theme_mode'), 'light');
     });
   });

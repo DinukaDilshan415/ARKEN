@@ -67,4 +67,43 @@ class DriftVaultMetaRepository implements VaultMetaRepository {
     await (_db.update(_db.vaultMetaTable)..where((t) => t.id.equals(_rowId)))
         .write(VaultMetaTableCompanion(biometricsEnabled: Value(enabled)));
   }
+
+  @override
+  Future<void> updateMasterKey({
+    required Uint8List kdfSalt,
+    required KdfParams kdfParams,
+    required WrappedKey wrappedByMaster,
+  }) async {
+    final count =
+        await (_db.update(
+          _db.vaultMetaTable,
+        )..where((t) => t.id.equals(_rowId))).write(
+          VaultMetaTableCompanion(
+            kdfSalt: Value(kdfSalt),
+            kdfParams: Value(jsonEncode(kdfParams.toJson())),
+            wrappedKeyMaster: Value(wrappedByMaster.toBytes()),
+          ),
+        );
+    if (count != 1) throw StateError('No vault');
+  }
+
+  @override
+  Future<void> updateRecoveryKey(WrappedKey wrappedByRecovery) async {
+    final count =
+        await (_db.update(
+          _db.vaultMetaTable,
+        )..where((t) => t.id.equals(_rowId))).write(
+          VaultMetaTableCompanion(
+            wrappedKeyRecovery: Value(wrappedByRecovery.toBytes()),
+          ),
+        );
+    if (count != 1) throw StateError('No vault');
+  }
+
+  @override
+  Future<void> delete() async {
+    await (_db.delete(
+      _db.vaultMetaTable,
+    )..where((t) => t.id.equals(_rowId))).go();
+  }
 }

@@ -5,14 +5,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:arken/core/router/app_routes.dart';
 import 'package:arken/core/widgets/arrow_label.dart';
 import 'package:arken/core/widgets/auth_layout.dart';
-import 'package:arken/core/widgets/form_card.dart';
-import 'package:arken/core/widgets/password_field.dart';
 import 'package:arken/core/widgets/step_header.dart';
 import 'package:arken/features/auth/domain/password_strength.dart';
 import 'package:arken/features/auth/presentation/controllers/vault_setup_controller.dart';
 import 'package:arken/features/auth/presentation/widgets/flow_title.dart';
-import 'package:arken/features/auth/presentation/widgets/requirement_row.dart';
-import 'package:arken/features/auth/presentation/widgets/strength_meter.dart';
+import 'package:arken/features/auth/presentation/widgets/new_password_form.dart';
 import 'package:arken/features/auth/presentation/widgets/warning_banner.dart';
 
 /// Setup step 1: choose and confirm the master password.
@@ -85,44 +82,12 @@ class _CreatePasswordScreenState extends ConsumerState<CreatePasswordScreen> {
                 "you'll remember works best.",
           ),
           const SizedBox(height: 24),
-          FormCard(
-            children: [
-              PasswordField(
-                label: 'Master password',
-                controller: _password,
-                autofocus: true,
-                enabled: !_busy,
-                showVisibilityToggle: true,
-                textInputAction: TextInputAction.next,
-                onChanged: (_) => setState(() {}),
-              ),
-              const SizedBox(height: 16),
-              StrengthMeter(strength: checks.strength),
-              const SizedBox(height: 18),
-              PasswordField(
-                label: 'Type it again',
-                controller: _confirm,
-                enabled: !_busy,
-                onChanged: (_) => setState(() {}),
-                onSubmitted: (_) => _continue(),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            children: [
-              RequirementChip(
-                label: '${PasswordRequirements.minLength}+ characters',
-                met: checks.longEnough,
-              ),
-              RequirementChip(
-                label: 'Numbers & symbols',
-                met: checks.hasNumbersAndSymbols,
-              ),
-              RequirementChip(label: 'Both match', met: checks.matches),
-            ],
+          NewPasswordForm(
+            password: _password,
+            confirm: _confirm,
+            enabled: !_busy,
+            onChanged: () => setState(() {}),
+            onSubmitted: _continue,
           ),
           const SizedBox(height: 24),
           const WarningBanner(

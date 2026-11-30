@@ -15,6 +15,8 @@ import 'package:arken/features/backup/presentation/screens/restore_screen.dart';
 import 'package:arken/features/dashboard/presentation/screens/dashboard_screen.dart';
 import 'package:arken/features/items/presentation/screens/attachment_viewer_screen.dart';
 import 'package:arken/features/items/presentation/screens/item_history_screen.dart';
+import 'package:arken/features/settings/presentation/screens/change_password_screen.dart';
+import 'package:arken/features/settings/presentation/screens/new_recovery_kit_screen.dart';
 import 'package:arken/features/items/presentation/screens/item_version_screen.dart';
 import 'package:arken/features/items/presentation/screens/category_list_screen.dart';
 import 'package:arken/features/items/presentation/screens/item_detail_screen.dart';
@@ -72,6 +74,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       page(AppRoutes.setupBiometrics, (_) => const BiometricSetupScreen()),
       page(AppRoutes.restore, (_) => const RestoreScreen()),
       page(AppRoutes.backup, (_) => const BackupScreen()),
+      page(AppRoutes.changePassword, (_) => const ChangePasswordScreen()),
+      page(AppRoutes.newRecoveryKit, (_) => const NewRecoveryKitScreen()),
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => AppShell(navigationShell: shell),
         branches: [

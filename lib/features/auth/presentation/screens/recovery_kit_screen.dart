@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:arken/core/router/app_routes.dart';
 import 'package:arken/core/utils/date_format.dart';
+import 'package:arken/features/auth/presentation/controllers/recovery_kit_actions.dart';
 import 'package:arken/core/widgets/arrow_label.dart';
 import 'package:arken/core/widgets/auth_layout.dart';
 import 'package:arken/core/widgets/step_header.dart';
@@ -44,15 +45,14 @@ class _RecoveryKitScreenState extends ConsumerState<RecoveryKitScreen> {
     }
   }
 
-  void _notYetAvailable() {
-    // Not built yet: PDF export/printing needs a decision on how it
-    // squares with "never write plaintext secrets to disk".
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Coming soon — write the key down for now.'),
-      ),
-    );
-  }
+  Future<void> _export(String displayKey, RecoveryKitOutput output) =>
+      exportRecoveryKit(
+        context,
+        ref,
+        displayKey: displayKey,
+        output: output,
+        created: ref.read(vaultSetupProvider)?.meta.createdAt,
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -87,8 +87,14 @@ class _RecoveryKitScreenState extends ConsumerState<RecoveryKitScreen> {
             displayKey: setup.recoveryKey.toDisplayString(),
             createdLabel:
                 'Created ${formatDate(DateTime.now())} · keep private',
-            onSavePdf: _notYetAvailable,
-            onPrint: _notYetAvailable,
+            onSavePdf: () => _export(
+              setup.recoveryKey.toDisplayString(),
+              RecoveryKitOutput.pdf,
+            ),
+            onPrint: () => _export(
+              setup.recoveryKey.toDisplayString(),
+              RecoveryKitOutput.print,
+            ),
           ),
           const SizedBox(height: 28),
           MergeSemantics(

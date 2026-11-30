@@ -69,3 +69,22 @@ final vaultDatabaseProvider = Provider<VaultDatabase>((ref) {
   ref.onDispose(close);
   return db;
 });
+
+/// Erases the vault from this device: locks, closes the database, deletes
+/// its files, the biometric key, the vault record and app settings tied to
+/// it (last backup). See `VaultController.eraseVault`.
+final vaultEraserProvider = Provider<Future<void> Function()>(
+  (ref) => () async {
+    final vault = ref.read(vaultControllerProvider);
+    final db = vault.sessionId != null ? ref.read(vaultDatabaseProvider) : null;
+    final dir = ref.read(appSupportDirectoryProvider);
+    await ref
+        .read(vaultControllerProvider.notifier)
+        .eraseVault(
+          closeDatabase: db == null ? null : () => closeVaultDatabase(db),
+          deleteFiles: (id) => deleteVaultFiles(dir, id),
+        );
+    final meta = ref.read(metaDatabaseProvider);
+    await meta.delete(meta.settingsTable).go();
+  },
+);

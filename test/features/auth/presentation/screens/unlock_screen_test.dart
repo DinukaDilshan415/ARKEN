@@ -66,14 +66,14 @@ void main() {
     expect(container.read(vaultControllerProvider).isUnlocked, isTrue);
   });
 
-  testWidgets('"Forgot password?" opens recovery and comes back', (
+  testWidgets('"Use Recovery Kit" opens recovery and comes back', (
     tester,
   ) async {
     await pumpArkenApp(tester, env, meta: meta);
     await tester.tap(find.text('Use Recovery Kit'));
     await tester.pumpAndSettle();
     expect(find.text('Recover vault'), findsWidgets);
-    await tester.tap(find.text('Back to unlock'));
+    await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
     expect(find.text('Unlock vault'), findsOneWidget);
   });

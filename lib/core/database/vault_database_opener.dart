@@ -55,6 +55,31 @@ void recoverInterruptedSwap(Directory dir, String vaultId) {
   }
 }
 
+/// Deletes every file of the vault [vaultId]: its database (with SQLite
+/// journals), encrypted attachments and any restore leftovers. Only
+/// ciphertext is stored, so plain deletion is enough. The database must be
+/// closed first.
+Future<void> deleteVaultFiles(Directory dir, String vaultId) async {
+  final f = vaultSwapPaths(dir, vaultId);
+  final files = [
+    for (final db in [f.db, f.backup, f.restoring]) ...[
+      db,
+      for (final suffix in ['-wal', '-shm', '-journal'])
+        File('${db.path}$suffix'),
+    ],
+  ];
+  for (final file in files) {
+    if (file.existsSync()) await file.delete();
+  }
+  for (final d in [
+    f.attachments,
+    f.attachmentsBackup,
+    f.attachmentsRestoring,
+  ]) {
+    if (d.existsSync()) await d.delete(recursive: true);
+  }
+}
+
 /// Opens (creating if needed) the vault database. [keyHex] must be the
 /// HKDF-derived key from `DatabaseKeyDerivation.deriveDatabaseKeyHex`.
 VaultDatabase openVaultDatabase({

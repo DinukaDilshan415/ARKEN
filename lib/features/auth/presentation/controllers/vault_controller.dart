@@ -3,7 +3,10 @@ import 'package:sodium/sodium_sumo.dart';
 
 import 'package:arken/core/crypto/crypto.dart';
 import 'package:arken/core/security/auto_lock.dart';
+import 'package:arken/features/auth/domain/auth_exceptions.dart';
 import 'package:arken/features/auth/domain/biometric_key_store.dart';
+
+export 'package:arken/features/auth/domain/auth_exceptions.dart';
 import 'package:arken/features/auth/domain/vault_meta.dart';
 
 import 'auth_providers.dart';
@@ -29,6 +32,15 @@ class VaultState {
 }
 
 enum BiometricUnlockResult { success, cancelled, invalidated }
+
+/// The text typed is not a recovery key, or not this vault's.
+class InvalidRecoveryKeyException implements Exception {
+  const InvalidRecoveryKeyException({required this.malformed});
+
+  /// True if it isn't a recovery key at all (typo, wrong length); false if
+  /// it is well-formed but doesn't open this vault.
+  final bool malformed;
+}
 
 final vaultControllerProvider = NotifierProvider<VaultController, VaultState>(
   VaultController.new,
@@ -85,6 +97,187 @@ class VaultController extends Notifier<VaultState> {
       masterKey.dispose();
     }
   }
+
+  // ------------------------------------------------- recovery & password
+
+  /// Checks [recoveryKey] against the vault without changing anything.
+  /// Throws [InvalidRecoveryKeyException].
+  void verifyRecoveryKey(String recoveryKey) =>
+      _unwrapWithRecoveryKey(recoveryKey).dispose();
+
+  /// "Forgot master password": opens the vault with the Recovery Kit and
+  /// sets [newPassword] as the master password. The vault key — and so
+  /// every item — stays the same; only its master-password wrapping is
+  /// replaced (new salt). The recovery key keeps working.
+  ///
+  /// Throws [InvalidRecoveryKeyException]. Leaves the vault unlocked.
+  Future<void> recoverWithRecoveryKey({
+    required String recoveryKey,
+    required String newPassword,
+  }) async {
+    final meta = _requireMeta();
+    final vaultKey = _unwrapWithRecoveryKey(recoveryKey);
+    try {
+      final updated = await _rewrapMaster(meta, vaultKey, newPassword);
+      _setUnlocked(updated, vaultKey);
+    } catch (_) {
+      vaultKey.dispose();
+      rethrow;
+    }
+  }
+
+  /// Changes the master password while unlocked. Throws
+  /// [WrongMasterPasswordException] if [currentPassword] is wrong.
+  Future<void> changeMasterPassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    final meta = _requireMeta();
+    final vaultKey = _ownedKey;
+    if (vaultKey == null) throw StateError('Vault is locked');
+    await _checkPassword(meta, currentPassword);
+    final updated = await _rewrapMaster(meta, vaultKey, newPassword);
+    state = VaultState(
+      meta: updated,
+      vaultKey: state.vaultKey,
+      sessionId: state.sessionId,
+    );
+  }
+
+  /// Replaces the Recovery Kit: a new recovery key wraps the vault key and
+  /// the old kit stops working. Confirms [currentPassword] first (throws
+  /// [WrongMasterPasswordException]). The caller shows the returned key
+  /// once and must dispose it.
+  Future<RecoveryKey> createNewRecoveryKey({
+    required String currentPassword,
+  }) async {
+    final meta = _requireMeta();
+    final vaultKey = _ownedKey;
+    if (vaultKey == null) throw StateError('Vault is locked');
+    await _checkPassword(meta, currentPassword);
+    final recoveryKey = RecoveryKey.generate(ref.read(sodiumProvider));
+    try {
+      final wrapped = ref
+          .read(vaultKeyManagerProvider)
+          .wrapWithRecoveryKey(vaultKey: vaultKey, recoveryKey: recoveryKey);
+      await ref.read(vaultMetaRepositoryProvider).updateRecoveryKey(wrapped);
+      state = VaultState(
+        meta: meta.copyWith(wrappedByRecovery: wrapped),
+        vaultKey: state.vaultKey,
+        sessionId: state.sessionId,
+      );
+      return recoveryKey;
+    } catch (_) {
+      recoveryKey.dispose();
+      rethrow;
+    }
+  }
+
+  /// Permanently deletes the vault from this device: its database, every
+  /// encrypted file, the biometric key and the vault record. Used when the
+  /// master password *and* the Recovery Kit are lost (zero-knowledge: the
+  /// data cannot be decrypted without them) or from Settings.
+  ///
+  /// [deleteFiles] removes the vault's files once the database is closed.
+  Future<void> eraseVault({
+    required Future<void> Function(String vaultId) deleteFiles,
+    Future<void> Function()? closeDatabase,
+  }) async {
+    final meta = _requireMeta();
+    lock();
+    await closeDatabase?.call();
+    try {
+      await ref.read(biometricKeyStoreProvider).clear(vaultId: meta.vaultId);
+    } on Exception {
+      // The secure-storage entry is useless without the vault anyway.
+    }
+    await deleteFiles(meta.vaultId);
+    await ref.read(vaultMetaRepositoryProvider).delete();
+    state = const VaultState();
+  }
+
+  SecureKey _unwrapWithRecoveryKey(String input) {
+    final meta = _requireMeta();
+    final RecoveryKey recoveryKey;
+    try {
+      recoveryKey = RecoveryKey.parse(ref.read(sodiumProvider), input);
+    } on CryptoFormatException {
+      throw const InvalidRecoveryKeyException(malformed: true);
+    }
+    try {
+      return ref
+          .read(vaultKeyManagerProvider)
+          .unwrapWithRecoveryKey(
+            wrapped: meta.wrappedByRecovery,
+            recoveryKey: recoveryKey,
+          );
+    } on CryptoException {
+      throw const InvalidRecoveryKeyException(malformed: false);
+    } finally {
+      recoveryKey.dispose();
+    }
+  }
+
+  /// New salt, current KDF parameters, vault key wrapped with the new
+  /// master key; persisted before it is returned.
+  Future<VaultMeta> _rewrapMaster(
+    VaultMeta meta,
+    SecureKey vaultKey,
+    String newPassword,
+  ) async {
+    final kdf = ref.read(keyDerivationProvider);
+    final params = ref.read(kdfParamsProvider);
+    final salt = kdf.generateSalt();
+    final masterKey = await kdf.deriveMasterKeyIsolated(
+      password: newPassword,
+      salt: salt,
+      params: params,
+    );
+    try {
+      final wrapped = ref
+          .read(vaultKeyManagerProvider)
+          .wrapWithMasterKey(vaultKey: vaultKey, masterKey: masterKey);
+      await ref
+          .read(vaultMetaRepositoryProvider)
+          .updateMasterKey(
+            kdfSalt: salt,
+            kdfParams: params,
+            wrappedByMaster: wrapped,
+          );
+      return meta.copyWith(
+        kdfSalt: salt,
+        kdfParams: params,
+        wrappedByMaster: wrapped,
+      );
+    } finally {
+      masterKey.dispose();
+    }
+  }
+
+  Future<void> _checkPassword(VaultMeta meta, String password) async {
+    final masterKey = await ref
+        .read(keyDerivationProvider)
+        .deriveMasterKeyIsolated(
+          password: password,
+          salt: meta.kdfSalt,
+          params: meta.kdfParams,
+        );
+    try {
+      ref
+          .read(vaultKeyManagerProvider)
+          .unwrapWithMasterKey(
+            wrapped: meta.wrappedByMaster,
+            masterKey: masterKey,
+          )
+          .dispose();
+    } on CryptoException {
+      throw const WrongMasterPasswordException();
+    } finally {
+      masterKey.dispose();
+    }
+  }
+
+  // ------------------------------------------------------------ biometrics
 
   Future<BiometricUnlockResult> unlockWithBiometrics() async {
     final meta = _requireMeta();

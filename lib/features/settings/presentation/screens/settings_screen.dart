@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:arken/core/database/database_provider.dart';
 import 'package:arken/core/router/app_routes.dart';
 import 'package:arken/core/utils/date_format.dart';
 import 'package:arken/core/widgets/page_header.dart';
@@ -11,6 +12,7 @@ import 'package:arken/core/widgets/toasts.dart';
 import 'package:arken/features/auth/domain/biometric_key_store.dart';
 import 'package:arken/features/auth/presentation/controllers/auth_providers.dart';
 import 'package:arken/features/auth/presentation/controllers/vault_controller.dart';
+import 'package:arken/features/auth/presentation/widgets/erase_vault_dialog.dart';
 import 'package:arken/features/settings/domain/app_settings.dart';
 import 'package:arken/features/settings/presentation/controllers/settings_controller.dart';
 import 'package:arken/features/settings/presentation/widgets/theme_picker.dart';
@@ -45,6 +47,13 @@ class SettingsScreen extends ConsumerWidget {
     if (!ok && context.mounted) {
       showMessage(context, 'Unlock with ${kind.label} was not turned on.');
     }
+  }
+
+  Future<void> _erase(BuildContext context, WidgetRef ref) async {
+    if (!await confirmEraseVault(context) || !context.mounted) return;
+    await ref.read(vaultEraserProvider)();
+    ref.invalidate(settingsControllerProvider);
+    if (context.mounted) context.go(AppRoutes.createPassword);
   }
 
   @override
@@ -154,6 +163,31 @@ class SettingsScreen extends ConsumerWidget {
                   title: 'Restore from backup',
                   trailing: const SettingsValue(''),
                   onTap: () => context.push(AppRoutes.restore),
+                ),
+              ],
+            ),
+            const SizedBox(height: 28),
+            SettingsSection(
+              title: 'Vault',
+              children: [
+                SettingsTile(
+                  icon: Icons.password_rounded,
+                  title: 'Change master password',
+                  trailing: const SettingsValue(''),
+                  onTap: () => context.push(AppRoutes.changePassword),
+                ),
+                SettingsTile(
+                  icon: Icons.key_rounded,
+                  title: 'New Recovery Kit',
+                  subtitle: 'Lost your kit? Make a new one (replaces it)',
+                  trailing: const SettingsValue(''),
+                  onTap: () => context.push(AppRoutes.newRecoveryKit),
+                ),
+                SettingsTile(
+                  icon: Icons.delete_forever_outlined,
+                  iconColor: context.colors.error,
+                  title: 'Erase vault from this device',
+                  onTap: () => _erase(context, ref),
                 ),
               ],
             ),

@@ -12,11 +12,18 @@ shipped) to decode crash stack traces with `flutter symbolize`.
 ### One-time setup
 
 1. **GNU make** (libsodium's build hook needs it to cross-compile for
-   Android on Windows), from an *administrator* PowerShell:
+   Android on Windows). No install is needed: the Android NDK ships one.
+   Put it on `PATH` in the shell you build from (adjust the SDK path and NDK
+   version):
 
    ```powershell
-   choco install make
+   $env:Path = "E:\SOFTWEAR\Android_SDK\ndk\28.2.13676358\prebuilt\windows-x86_64\bin;$env:Path"
+   flutter build apk --release
    ```
+
+   Or install it permanently from an *administrator* PowerShell:
+   `choco install make`. The first build compiles libsodium for every ABI
+   and takes 15–20 minutes; later builds reuse it.
 
 2. **Signing key** – create it once and keep it (and its passwords) safe and
    backed up. Losing it means you can never ship an update to installed

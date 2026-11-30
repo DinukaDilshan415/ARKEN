@@ -8,10 +8,10 @@ final paletteProvider = NotifierProvider<PaletteNotifier, ArkenPalette>(
 );
 
 /// The chosen [ArkenPalette], saved in shared_preferences.
-/// Defaults to Emerald Vault.
+/// Defaults to Midnight Blue.
 class PaletteNotifier extends Notifier<ArkenPalette> {
   static const prefsKey = 'theme_palette';
-  static const defaultPalette = ArkenPalette.emeraldVault;
+  static const defaultPalette = ArkenPalette.midnightBlue;
 
   @override
   ArkenPalette build() {

@@ -12,12 +12,13 @@ import 'package:arken/core/widgets/toasts.dart';
 import 'package:arken/features/items/data/attachment_picker.dart';
 import 'package:arken/features/items/domain/attachment.dart';
 import 'package:arken/features/items/domain/item_repository.dart';
+import 'package:arken/features/items/domain/item_category.dart';
 import 'package:arken/features/items/domain/item_template.dart';
 import 'package:arken/features/items/domain/vault_item.dart';
 import 'package:arken/features/items/presentation/controllers/attachments_controller.dart';
 import 'package:arken/features/items/presentation/controllers/items_controller.dart';
 import 'package:arken/features/items/presentation/widgets/attach_button.dart';
-import 'package:arken/features/items/presentation/widgets/attachment_tile.dart';
+import 'package:arken/features/items/presentation/widgets/picked_attachment_tile.dart';
 import 'package:arken/features/items/presentation/widgets/template_field_input.dart';
 import 'package:arken/features/items/presentation/widgets/vault_workspace.dart';
 import 'package:arken/core/theme/arken_status_colors.dart';
@@ -251,6 +252,7 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     _initialize(templates, items);
+    final catalog = ref.watch(categoryCatalogProvider);
     final template = templates.where((t) => t.id == _templateId).firstOrNull;
     if (template == null) {
       return const Scaffold(
@@ -298,7 +300,15 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
                   chooser: widget.isEditing
                       ? null
                       : _TemplateGrid(
-                          templates: templates,
+                          // Hidden categories' templates aren't offered.
+                          templates: [
+                            for (final t in templates)
+                              if (t.id == template.id ||
+                                  !catalog.isHidden(
+                                    categoryIdForTemplate(t.id),
+                                  ))
+                                t,
+                          ],
                           selectedId: template.id,
                           onSelected: (id) => setState(() => _templateId = id),
                         ),
@@ -315,6 +325,7 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
     // user started from (it doesn't jump when switching template chips).
     final original = _original;
     final category = listCategoryFor(
+      catalog,
       widget.inCategory,
       original?.templateId ?? widget.initialTemplateId ?? template.id,
     );
@@ -377,22 +388,19 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
         ),
         const SizedBox(height: 18),
         AttachButton(onPressed: _pickAttachments),
-        for (final (i, f) in _pending.indexed)
-          AttachmentTile(
-            name: f.name,
-            size: f.size,
-            mimeType: mimeTypeForName(f.name),
-            trailing: IconButton(
-              tooltip: 'Remove ${f.name}',
-              icon: const Icon(Icons.close_rounded),
-              onPressed: () => setState(() => _pending.removeAt(i)),
-            ),
+        if (_pending.isNotEmpty) const SizedBox(height: 6),
+        for (final f in _pending)
+          PickedAttachmentTile(
+            key: ObjectKey(f),
+            file: f,
+            onRemove: () => setState(() => _pending.remove(f)),
           ),
         if (_pending.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 4),
             child: Text(
-              'Encrypted and attached when you save.',
+              'Tap a file to preview it. Files are encrypted and attached '
+              'when you save.',
               style: Theme.of(context).textTheme.bodySmall
                   ?.copyWith(color: context.colors.onSurfaceVariant),
             ),

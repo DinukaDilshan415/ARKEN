@@ -28,6 +28,7 @@ class AppSettings {
     this.autoLockDelay = AutoLockDelay.fiveMinutes,
     this.lockOnBackground = true,
     this.lastBackupAt,
+    this.hiddenCategories = const {},
   });
 
   static const defaults = AppSettings();
@@ -43,14 +44,20 @@ class AppSettings {
   /// When a backup was last exported from this device (null = never).
   final DateTime? lastBackupAt;
 
+  /// Category ids not shown on the dashboard or in the sidebar. Their items
+  /// stay in "All items" and search.
+  final Set<String> hiddenCategories;
+
   AppSettings copyWith({
     AutoLockDelay? autoLockDelay,
     bool? lockOnBackground,
     DateTime? lastBackupAt,
+    Set<String>? hiddenCategories,
   }) => AppSettings(
     autoLockDelay: autoLockDelay ?? this.autoLockDelay,
     lockOnBackground: lockOnBackground ?? this.lockOnBackground,
     lastBackupAt: lastBackupAt ?? this.lastBackupAt,
+    hiddenCategories: hiddenCategories ?? this.hiddenCategories,
   );
 
   @override
@@ -58,9 +65,15 @@ class AppSettings {
       other is AppSettings &&
       other.autoLockDelay == autoLockDelay &&
       other.lockOnBackground == lockOnBackground &&
-      other.lastBackupAt == lastBackupAt;
+      other.lastBackupAt == lastBackupAt &&
+      other.hiddenCategories.length == hiddenCategories.length &&
+      other.hiddenCategories.containsAll(hiddenCategories);
 
   @override
-  int get hashCode =>
-      Object.hash(autoLockDelay, lockOnBackground, lastBackupAt);
+  int get hashCode => Object.hash(
+    autoLockDelay,
+    lockOnBackground,
+    lastBackupAt,
+    Object.hashAllUnordered(hiddenCategories),
+  );
 }

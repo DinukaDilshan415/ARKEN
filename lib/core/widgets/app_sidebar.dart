@@ -30,6 +30,7 @@ class AppSidebar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final compact = MediaQuery.sizeOf(context).width < compactSidebarBelow;
     final overview = ref.watch(vaultOverviewProvider).value;
+    final categories = ref.watch(categoryCatalogProvider).visible;
 
     Widget entry({
       required String key,
@@ -129,7 +130,7 @@ class AppSidebar extends ConsumerWidget {
                       ItemCategories.everything.id,
                     ),
                   ),
-                  for (final c in ItemCategories.all)
+                  for (final c in categories)
                     entry(
                       key: categoryKey(c.id),
                       icon: arkenIcon(c.icon),

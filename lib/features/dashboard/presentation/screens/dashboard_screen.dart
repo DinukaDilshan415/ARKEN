@@ -60,6 +60,7 @@ class _Content extends ConsumerWidget {
     final width = MediaQuery.sizeOf(context).width;
     final wide = isWideLayout(context);
     final columns = width < 700 ? 2 : 3;
+    final categories = ref.watch(categoryCatalogProvider).visible;
 
     final summary = VaultSummaryCard(
       totalItems: overview.totalItems,
@@ -129,7 +130,7 @@ class _Content extends ConsumerWidget {
               mainAxisExtent: 32 + MediaQuery.textScalerOf(context).scale(48),
             ),
             delegate: SliverChildListDelegate([
-              for (final (i, category) in ItemCategories.all.indexed)
+              for (final (i, category) in categories.indexed)
                 CategoryTile(
                   category: category,
                   count: overview.categoryCounts[category.id] ?? 0,
@@ -137,6 +138,7 @@ class _Content extends ConsumerWidget {
                   gold: (i ~/ columns + i % columns).isOdd,
                   onTap: () => VaultNav.category(context, category.id),
                 ),
+              NewCategoryTile(onTap: () => context.push(AppRoutes.newCategory)),
             ]),
           ),
         ),

@@ -7,9 +7,13 @@ import 'app_routes.dart';
 
 /// The list shown next to an item on wide screens: where it was opened
 /// from, else its own category, else "All items".
-ItemCategory listCategoryFor(String? inCategory, String templateId) =>
-    (inCategory == null ? null : ItemCategories.byId(inCategory)) ??
-    ItemCategories.forTemplate(templateId) ??
+ItemCategory listCategoryFor(
+  CategoryCatalog catalog,
+  String? inCategory,
+  String templateId,
+) =>
+    (inCategory == null ? null : catalog.byId(inCategory)) ??
+    catalog.forTemplate(templateId) ??
     ItemCategories.everything;
 
 /// Above this width the app uses the sidebar + list + detail layout.
@@ -46,8 +50,7 @@ abstract final class VaultNav {
     String? inCategory,
   }) {
     if (isWideLayout(context)) {
-      final category =
-          inCategory ?? ItemCategories.forTemplate(templateId)?.id ?? 'all';
+      final category = inCategory ?? categoryIdForTemplate(templateId);
       context.go(AppRoutes.category(category));
     } else if (context.canPop()) {
       context.pop();

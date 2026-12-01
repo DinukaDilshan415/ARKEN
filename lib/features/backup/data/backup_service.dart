@@ -178,8 +178,9 @@ class BackupService {
         onRecord: (r) async {
           if (r.type != RecordType.item) return;
           final item = BackupCodec.itemFrom(r.json);
-          final c = ItemCategories.forTemplate(item.templateId);
-          if (c != null && !item.isDeleted) categories.add(c.id);
+          if (!item.isDeleted) {
+            categories.add(categoryIdForTemplate(item.templateId));
+          }
         },
       );
       return VerifiedBackup._(

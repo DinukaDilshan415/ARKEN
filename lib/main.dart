@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
@@ -13,6 +15,7 @@ import 'core/theme/theme_mode_controller.dart';
 import 'core/widgets/boot_screen.dart';
 import 'features/auth/data/drift_vault_meta_repository.dart';
 import 'features/auth/presentation/controllers/auth_providers.dart';
+import 'features/items/data/attachment_exporter.dart';
 import 'features/settings/data/settings_repository.dart';
 import 'features/settings/presentation/controllers/settings_controller.dart';
 
@@ -53,6 +56,8 @@ Future<Widget> _bootstrap() async {
   final meta = await DriftVaultMetaRepository(metaDb).load();
   final settings = await SettingsRepository(metaDb).load();
   final prefs = await SharedPreferences.getInstance();
+  // Share copies left from the last run (app killed before the sweep).
+  unawaited(const PlatformAttachmentExporter().sweep());
 
   return ProviderScope(
     retry: noRetry,

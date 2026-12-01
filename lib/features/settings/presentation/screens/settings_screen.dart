@@ -171,6 +171,13 @@ class SettingsScreen extends ConsumerWidget {
               title: 'Vault',
               children: [
                 SettingsTile(
+                  icon: Icons.category_outlined,
+                  title: 'Categories',
+                  subtitle: 'Add your own, show or hide built-in ones',
+                  trailing: const SettingsValue(''),
+                  onTap: () => context.push(AppRoutes.categories),
+                ),
+                SettingsTile(
                   icon: Icons.password_rounded,
                   title: 'Change master password',
                   trailing: const SettingsValue(''),

@@ -2,7 +2,6 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:pdfrx/pdfrx.dart';
 
 import 'package:arken/core/crypto/crypto.dart';
 import 'package:arken/core/widgets/page_header.dart';
@@ -10,7 +9,9 @@ import 'package:arken/core/widgets/square_icon_button.dart';
 import 'package:arken/core/widgets/toasts.dart';
 import 'package:arken/features/items/data/item_providers.dart';
 import 'package:arken/features/items/domain/attachment.dart';
+import 'package:arken/features/items/presentation/controllers/attachment_export_actions.dart';
 import 'package:arken/features/items/presentation/controllers/attachments_controller.dart';
+import 'package:arken/features/items/presentation/widgets/attachment_preview.dart';
 import 'package:arken/core/theme/arken_status_colors.dart';
 
 /// Shows one attachment, decrypted into memory only. The plaintext buffer
@@ -34,7 +35,6 @@ class AttachmentViewerScreen extends ConsumerStatefulWidget {
 class _AttachmentViewerScreenState
     extends ConsumerState<AttachmentViewerScreen> {
   Uint8List? _bytes;
-  MemoryImage? _image;
   Object? _error;
 
   @override
@@ -60,7 +60,6 @@ class _AttachmentViewerScreenState
 
   @override
   void dispose() {
-    _image?.evict();
     final bytes = _bytes;
     _bytes = null;
     bytes?.fillRange(0, bytes.length, 0);
@@ -121,6 +120,30 @@ class _AttachmentViewerScreenState
                           ?.copyWith(fontWeight: FontWeight.w600),
                     ),
                   ),
+                  if (attachment != null && _bytes != null) ...[
+                    Builder(
+                      builder: (buttonContext) => SquareIconButton(
+                        icon: Icons.download_rounded,
+                        tooltip: 'Save a copy',
+                        onPressed: () => _export(
+                          buttonContext,
+                          attachment,
+                          AttachmentExport.save,
+                        ),
+                      ),
+                    ),
+                    Builder(
+                      builder: (buttonContext) => SquareIconButton(
+                        icon: Icons.share_rounded,
+                        tooltip: 'Share',
+                        onPressed: () => _export(
+                          buttonContext,
+                          attachment,
+                          AttachmentExport.share,
+                        ),
+                      ),
+                    ),
+                  ],
                   if (attachment != null)
                     SquareIconButton(
                       icon: Icons.delete_outline_rounded,
@@ -138,10 +161,32 @@ class _AttachmentViewerScreenState
     );
   }
 
+  Future<void> _export(
+    BuildContext buttonContext,
+    Attachment attachment,
+    AttachmentExport how,
+  ) async {
+    final bytes = _bytes;
+    if (bytes == null) return;
+    // Anchor for the share popover on iPad / macOS.
+    final box = buttonContext.findRenderObject() as RenderBox?;
+    final origin = box == null
+        ? null
+        : box.localToGlobal(Offset.zero) & box.size;
+    await exportAttachment(
+      context,
+      ref,
+      attachment: attachment,
+      bytes: bytes,
+      how: how,
+      origin: origin,
+    );
+  }
+
   Widget _content(Attachment? attachment) {
     final error = _error;
     if (error != null) {
-      return _Message(switch (error) {
+      return PreviewMessage(switch (error) {
         DecryptionFailedException() =>
           'This file is damaged or was tampered with.',
         _ => 'Could not open this file.',
@@ -151,44 +196,11 @@ class _AttachmentViewerScreenState
     if (bytes == null || attachment == null) {
       return const Center(child: CircularProgressIndicator());
     }
-    if (attachment.isPdf) {
-      return PdfViewer.data(
-        bytes,
-        sourceName: 'arken-attachment:${attachment.id}',
-      );
-    }
-    if (attachment.isImage) {
-      final image = _image ??= MemoryImage(bytes);
-      return InteractiveViewer(
-        maxScale: 6,
-        child: Center(
-          child: Image(
-            image: image,
-            semanticLabel: attachment.name,
-            errorBuilder: (_, _, _) =>
-                const _Message('This image format can’t be shown.'),
-          ),
-        ),
-      );
-    }
-    return const _Message('Preview isn’t available for this file type.');
+    return AttachmentPreview(
+      bytes: bytes,
+      mimeType: attachment.mimeType,
+      name: attachment.name,
+      sourceName: 'arken-attachment:${attachment.id}',
+    );
   }
-}
-
-class _Message extends StatelessWidget {
-  const _Message(this.text);
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(24),
-      child: Text(
-        text,
-        textAlign: TextAlign.center,
-        style: Theme.of(context).textTheme.bodyLarge
-            ?.copyWith(color: context.colors.onSurfaceVariant),
-      ),
-    ),
-  );
 }

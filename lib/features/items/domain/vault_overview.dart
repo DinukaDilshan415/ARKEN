@@ -46,9 +46,10 @@ class VaultOverview {
   }) {
     final live = items.where((i) => !i.isDeleted).toList();
 
-    final counts = {for (final c in ItemCategories.all) c.id: 0};
+    final catalog = CategoryCatalog(templates: templates.values);
+    final counts = {for (final c in catalog.all) c.id: 0};
     for (final item in live) {
-      final category = ItemCategories.forTemplate(item.templateId);
+      final category = catalog.forTemplate(item.templateId);
       if (category != null) counts[category.id] = counts[category.id]! + 1;
     }
 
@@ -112,6 +113,8 @@ class VaultOverview {
   }
 
   final int totalItems;
+
+  /// Live items per category id (built-in and custom, hidden or not).
   final Map<String, int> categoryCounts;
 
   /// 0–100. Strong passwords score 100, fair 60, weak 20; reuse costs 30.

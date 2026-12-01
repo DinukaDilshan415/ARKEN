@@ -18,7 +18,9 @@ import 'package:arken/features/items/presentation/screens/item_history_screen.da
 import 'package:arken/features/settings/presentation/screens/change_password_screen.dart';
 import 'package:arken/features/settings/presentation/screens/new_recovery_kit_screen.dart';
 import 'package:arken/features/items/presentation/screens/item_version_screen.dart';
+import 'package:arken/features/items/presentation/screens/category_editor_screen.dart';
 import 'package:arken/features/items/presentation/screens/category_list_screen.dart';
+import 'package:arken/features/items/presentation/screens/manage_categories_screen.dart';
 import 'package:arken/features/items/presentation/screens/item_detail_screen.dart';
 import 'package:arken/features/items/presentation/screens/item_form_screen.dart';
 import 'package:arken/features/items/presentation/screens/search_screen.dart';
@@ -76,6 +78,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       page(AppRoutes.backup, (_) => const BackupScreen()),
       page(AppRoutes.changePassword, (_) => const ChangePasswordScreen()),
       page(AppRoutes.newRecoveryKit, (_) => const NewRecoveryKitScreen()),
+      page(AppRoutes.categories, (_) => const ManageCategoriesScreen()),
+      page(AppRoutes.newCategory, (_) => const CategoryEditorScreen()),
+      page(
+        '/settings/categories/edit/:categoryId',
+        (s) => CategoryEditorScreen(categoryId: s.pathParameters['categoryId']),
+      ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => AppShell(navigationShell: shell),
         branches: [

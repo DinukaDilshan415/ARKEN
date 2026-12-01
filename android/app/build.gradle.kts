@@ -18,10 +18,26 @@ val keyProperties = Properties().apply {
 }
 val hasReleaseKey = keyProperties.getProperty("storeFile") != null
 
+// Screen privacy (FLAG_SECURE) is on in every build unless the environment
+// variable ARKEN_ALLOW_SCREENSHOTS=true is set while building, for
+// store/publication screenshots only. See docs/release.md.
+val allowScreenshots =
+    providers.environmentVariable("ARKEN_ALLOW_SCREENSHOTS").orNull == "true"
+if (allowScreenshots) {
+    logger.warn(
+        "WARNING: ARKEN_ALLOW_SCREENSHOTS=true - screen privacy is OFF in " +
+            "this build. Use it for screenshots only; never publish it.",
+    )
+}
+
 android {
     namespace = "com.arkenvault.arken"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
+
+    buildFeatures {
+        buildConfig = true
+    }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -41,6 +57,7 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        buildConfigField("boolean", "ALLOW_SCREENSHOTS", allowScreenshots.toString())
     }
 
     signingConfigs {

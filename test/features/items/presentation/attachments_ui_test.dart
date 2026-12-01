@@ -63,7 +63,10 @@ void main() {
   Future<void> attachPng(WidgetTester tester) async {
     env.picker.add('passport_photo.png', _png);
     await tapVisible(tester, find.text('Add file'));
-    await pumpUntilFound(tester, find.text('passport_photo.png'));
+    // Previewed and confirmed before it is encrypted.
+    await pumpUntilFound(tester, find.text('Attach this file?'));
+    await tester.tap(find.text('Attach file'));
+    await pumpUntilFound(tester, find.text('Attachments · 1'));
   }
 
   group('item detail', () {
@@ -166,7 +169,7 @@ void main() {
       await tapVisible(tester, find.text('Attach file, photo or scan'));
       await pumpUntilFound(tester, find.text('policy.pdf'));
       await tester.scrollUntilVisible(
-        find.text('Encrypted and attached when you save.'),
+        find.textContaining('attached when you save'),
         200,
         scrollable: find.byType(Scrollable).last,
       );
@@ -196,6 +199,121 @@ void main() {
       await tapVisible(tester, find.text('Attach file, photo or scan'));
       await pumpUntilFound(tester, find.textContaining('Too large'));
       expect(find.text('huge.pdf'), findsNothing);
+    });
+  });
+
+  group('preview before saving', () {
+    testWidgets('the attach sheet previews files; cancel stores nothing', (
+      tester,
+    ) async {
+      await openPassport(tester);
+      env.picker
+        ..add('passport_photo.png', _png)
+        ..add('wrong.png', _png);
+      await tapVisible(tester, find.text('Add file'));
+      await pumpUntilFound(tester, find.text('Attach 2 files?'));
+      expect(find.textContaining('Tap to preview'), findsNWidgets(2));
+
+      // Remove one, preview the other.
+      await tester.tap(find.byTooltip('Remove wrong.png'));
+      await tester.pump();
+      expect(find.text('Attach this file?'), findsOneWidget);
+      await tester.tap(find.text('passport_photo.png'));
+      await pumpUntilFound(tester, find.byType(InteractiveViewer));
+      expect(find.textContaining('Not saved yet'), findsOneWidget);
+      final image = tester.widget<Image>(
+        find.descendant(
+          of: find.byType(InteractiveViewer),
+          matching: find.byType(Image),
+        ),
+      );
+      expect((image.image as MemoryImage).bytes, _png);
+      await tester.tap(find.byTooltip('Close preview'));
+      await pumpUntilFound(tester, find.text('Attach file'));
+
+      await tester.tap(find.text('Cancel'));
+      await pumpUntilFound(tester, find.text('Attachments'));
+      expect(await stored(tester, passportId), isEmpty);
+      expect(env.picker.cleanups, 1, reason: 'picker copies wiped');
+    });
+
+    testWidgets('the new-item form previews a picked file', (tester) async {
+      await pumpArkenApp(tester, env, container: container);
+      await pumpUntilFound(tester, find.text('Categories'));
+      await tapVisible(tester, find.bySemanticsLabel('Add item'));
+      await pumpUntilFound(tester, find.text('New item'));
+      env.picker.add('id_card.png', _png);
+      await tapVisible(tester, find.text('Attach file, photo or scan'));
+      await pumpUntilFound(tester, find.text('id_card.png'));
+      await tapVisible(tester, find.text('id_card.png'));
+      await pumpUntilFound(tester, find.byType(InteractiveViewer));
+      expect(find.textContaining('Not saved yet'), findsOneWidget);
+      await tester.tap(find.byTooltip('Close preview'));
+      await pumpUntilFound(tester, find.text('Save to vault'));
+      // Still pending, nothing stored yet.
+      expect(find.text('id_card.png'), findsOneWidget);
+    });
+
+    testWidgets('a preview closes when the vault locks', (tester) async {
+      await openPassport(tester);
+      env.picker.add('passport_photo.png', _png);
+      await tapVisible(tester, find.text('Add file'));
+      await pumpUntilFound(tester, find.text('Attach this file?'));
+      await tester.tap(find.text('passport_photo.png'));
+      await pumpUntilFound(tester, find.byType(InteractiveViewer));
+      container.read(vaultControllerProvider.notifier).lock();
+      await pumpUntilFound(tester, find.text('Unlock vault'));
+      expect(find.byType(InteractiveViewer), findsNothing);
+      expect(find.text('Attach this file?'), findsNothing);
+    });
+  });
+
+  group('download and share', () {
+    Future<void> openViewer(WidgetTester tester) async {
+      await openPassport(tester);
+      await attachPng(tester);
+      await tapVisible(tester, find.text('passport_photo.png'));
+      await pumpUntilFound(tester, find.byTooltip('Save a copy'));
+    }
+
+    testWidgets('Save a copy warns, then saves the decrypted file', (
+      tester,
+    ) async {
+      await openViewer(tester);
+      await tester.tap(find.byTooltip('Save a copy'));
+      await pumpUntilFound(tester, find.text('Save a copy?'));
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(env.attachmentExporter.saved, isEmpty);
+
+      await tester.tap(find.byTooltip('Save a copy'));
+      await pumpUntilFound(tester, find.text('Save a copy?'));
+      await tester.tap(find.text('Save copy'));
+      await pumpUntilFound(tester, find.text('Copy saved'));
+      final (name, bytes) = env.attachmentExporter.saved.single;
+      expect(name, 'passport_photo.png');
+      expect(bytes, _png);
+    });
+
+    testWidgets('Share warns, then shares the file with its type', (
+      tester,
+    ) async {
+      await openViewer(tester);
+      await tester.tap(find.byTooltip('Share'));
+      await pumpUntilFound(tester, find.text('Share this file?'));
+      await tester.tap(find.widgetWithText(TextButton, 'Share'));
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pumpAndSettle();
+      final (name, mime, bytes) = env.attachmentExporter.shared.single;
+      expect(name, 'passport_photo.png');
+      expect(mime, 'image/png');
+      expect(bytes, _png);
+
+      // Old share copies are swept when the vault locks.
+      final before = env.attachmentExporter.sweeps;
+      container.read(vaultControllerProvider.notifier).lock();
+      await tester.pump();
+      expect(env.attachmentExporter.sweeps, before + 1);
     });
   });
 }

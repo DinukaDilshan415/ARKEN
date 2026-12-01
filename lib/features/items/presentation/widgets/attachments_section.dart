@@ -6,7 +6,10 @@ import 'package:arken/core/router/app_routes.dart';
 import 'package:arken/core/widgets/toasts.dart';
 import 'package:arken/features/items/presentation/controllers/attachments_controller.dart';
 
+import 'package:arken/features/items/domain/attachment.dart';
+
 import 'attachment_tile.dart';
+import 'confirm_attachments_sheet.dart';
 
 import 'package:arken/core/theme/arken_status_colors.dart';
 
@@ -27,6 +30,34 @@ class _AttachmentsSectionState extends ConsumerState<AttachmentsSection> {
     final actions = ref.read(attachmentActionsProvider);
     final picked = await actions.pick();
     if (picked.isEmpty || !mounted) return;
+    final tooBig = picked.where((f) => f.size > maxAttachmentBytes).toList();
+    if (tooBig.isNotEmpty) {
+      showMessage(
+        context,
+        'Too large (max ${formatBytes(maxAttachmentBytes)}): '
+        '${tooBig.map((f) => f.name).join(', ')}',
+      );
+    }
+    final fitting = [
+      for (final f in picked)
+        if (f.size <= maxAttachmentBytes) f,
+    ];
+    // Preview and confirm before anything is encrypted.
+    final chosen = fitting.isEmpty
+        ? null
+        : await confirmAttachments(context, fitting);
+    if (chosen == null || chosen.isEmpty) {
+      // Cancelled: remove the picker's plaintext copies now.
+      await ref.read(attachmentPickerProvider).cleanup();
+      return;
+    }
+    if (!mounted) {
+      await ref.read(attachmentPickerProvider).cleanup();
+      return;
+    }
+    picked
+      ..clear()
+      ..addAll(chosen);
     setState(() => _busy = true);
     final failed = await actions.attach(widget.itemId, picked);
     if (!mounted) return;

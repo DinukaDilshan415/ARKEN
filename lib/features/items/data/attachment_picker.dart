@@ -1,6 +1,9 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
+
+import 'package:arken/core/crypto/attachment_cipher.dart';
 
 import 'package:arken/features/items/domain/attachment.dart';
 
@@ -15,8 +18,25 @@ class PickedAttachment {
   final String name;
   final int size;
 
-  /// Reads the original (plaintext) file. Used once, to encrypt it.
+  /// Reads the original (plaintext) file: to preview it, then once more
+  /// to encrypt it.
   final Stream<List<int>> Function() openRead;
+
+  String get mimeType => mimeTypeForName(name);
+
+  /// The whole file in memory, for previews. A fresh buffer the caller
+  /// owns and should wipe (`fillRange(0, length, 0)`) when done.
+  Future<Uint8List> readAll() async {
+    // copy: true so wiping the result never touches the source's chunks.
+    final builder = BytesBuilder();
+    await for (final chunk in openRead()) {
+      builder.add(chunk);
+      if (builder.length > maxAttachmentBytes) {
+        throw const AttachmentTooLargeException(maxAttachmentBytes);
+      }
+    }
+    return builder.takeBytes();
+  }
 }
 
 /// Lets the user choose PDF/image files. Swappable for tests.

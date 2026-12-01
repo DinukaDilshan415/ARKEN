@@ -1,10 +1,12 @@
 import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui' show Rect;
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:arken/features/items/presentation/controllers/attachment_export_actions.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sodium/sodium_sumo.dart';
@@ -115,6 +117,33 @@ class FakeAttachmentPicker implements AttachmentPicker {
   Future<void> cleanup() async => cleanups++;
 }
 
+/// Records saved / shared attachment copies instead of opening dialogs.
+class FakeAttachmentExporter implements AttachmentExporter {
+  final saved = <(String, List<int>)>[];
+  final shared = <(String, String, List<int>)>[];
+  var sweeps = 0;
+
+  @override
+  Future<bool> save({required String name, required Uint8List bytes}) async {
+    saved.add((name, List.of(bytes)));
+    return true;
+  }
+
+  @override
+  Future<bool> share({
+    required String name,
+    required String mimeType,
+    required Uint8List bytes,
+    Rect? origin,
+  }) async {
+    shared.add((name, mimeType, List.of(bytes)));
+    return true;
+  }
+
+  @override
+  Future<void> sweep({Duration olderThan = Duration.zero}) async => sweeps++;
+}
+
 /// Writes exports into a folder, like the desktop folder picker.
 class FolderDestination implements BackupDestination {
   FolderDestination(this.dir);
@@ -193,6 +222,7 @@ class TestEnv {
   final picker = FakeAttachmentPicker();
   final backupPicker = FakeBackupFilePicker();
   final kitExporter = FakeRecoveryKitExporter();
+  final attachmentExporter = FakeAttachmentExporter();
   late final exports = Directory('${directory.path}/exports');
 
   /// Fixed "now" for greetings, expiry and "recent" (a Saturday afternoon).
@@ -217,6 +247,7 @@ class TestEnv {
     backupDestinationProvider.overrideWithValue(FolderDestination(exports)),
     clockProvider.overrideWithValue(() => now),
     recoveryKitExporterProvider.overrideWithValue(kitExporter),
+    attachmentExporterProvider.overrideWithValue(attachmentExporter),
   ];
 
   ProviderContainer container({VaultMeta? meta}) {

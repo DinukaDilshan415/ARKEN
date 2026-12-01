@@ -5,7 +5,7 @@
 <h1 align="center">ARKEN</h1>
 
 <p align="center">
-  <b>Your personal digital vault — passwords, cards, IDs, documents and more.</b><br>
+  <b>Your personal digital vault - passwords, cards, IDs, documents and more.</b><br>
   Local-only. Zero-knowledge. No account, no cloud, no tracking.
 </p>
 
@@ -22,11 +22,11 @@ ARKEN keeps the things you can't afford to lose in one encrypted vault on
 your own device: logins, bank cards, passport and ID details, certificates,
 medical information, Wi-Fi keys, notes and scanned documents. Everything is
 encrypted with a key derived from your master password, which ARKEN never
-stores and never sends anywhere — there is no server to send it to.
+stores and never sends anywhere - there is no server to send it to.
 
 ## Download
 
-Version **1.0.0** — get it from the
+Version **1.0.0** - get it from the
 [Releases page](https://github.com/DinukaDilshan415/ARKEN/releases/latest).
 
 | Platform | File | Requirements |
@@ -51,21 +51,21 @@ for your user only (no admin rights needed).
 **Everything in one place**
 - Ready-made item types: Login, Card, Bank, ID / Passport, Document,
   Certificate, Vehicle, Medical, Wi-Fi and Note
-- **Your own categories** — pick a name, an icon and the fields you need
+- **Your own categories** - pick a name, an icon and the fields you need
   (text, password, PIN, date, phone, website…). Hide built-in categories you
   don't use
-- **Attachments** — add PDFs and photos (passport scans, policies,
+- **Attachments** - add PDFs and photos (passport scans, policies,
   certificates). Preview them before saving; they are encrypted on the device
 - Save a copy or share an attachment when you need it (with a clear warning
   that the copy leaves the vault)
-- **Version history** — the last 3 versions of every item are kept, so an
+- **Version history** - the last 3 versions of every item are kept, so an
   accidental edit can be undone
 - Fast search across all your items, favourites and sorting
 
 **Stay on top of things**
 - Dashboard with item counts per category
-- **Password health** — finds weak and reused passwords
-- **Expiry reminders** — cards, passports and documents that expire soon
+- **Password health** - finds weak and reused passwords
+- **Expiry reminders** - cards, passports and documents that expire soon
 - Strong password generator
 
 **Safe by default**
@@ -73,9 +73,9 @@ for your user only (no admin rights needed).
 - Unlock with fingerprint / face where the device supports it
 - Copied passwords are cleared from the clipboard after 30 seconds
 - Screenshots and screen recording blocked on Android
-- **Recovery Kit** — a one-time recovery key (save as PDF or print) that
+- **Recovery Kit** - a one-time recovery key (save as PDF or print) that
   lets you reset a forgotten master password without losing anything
-- **Encrypted backups** — export the whole vault, attachments included, to a
+- **Encrypted backups** - export the whole vault, attachments included, to a
   single `.arken` file and restore it on another device
 
 **Looks good everywhere**
@@ -102,8 +102,8 @@ recovery key ──────────────────────�
 | Database | SQLite encrypted with SQLCipher on top of the item encryption |
 | Backups | `.arken` file: Argon2id-derived key + `secretstream`; tampering or truncation is detected ([format](docs/backup.md)) |
 
-- **Zero-knowledge:** without your master password or recovery key, nobody —
-  including the developer — can open your vault. If you lose both, the data
+- **Zero-knowledge:** without your master password or recovery key, nobody -
+  including the developer - can open your vault. If you lose both, the data
   cannot be recovered. Keep your Recovery Kit somewhere safe.
 - **Local-only:** ARKEN has no server, no account and no analytics. Your data
   only leaves the device when you export a backup or share a file yourself.
@@ -118,7 +118,7 @@ instead of opening a public issue.
 ## Build from source
 
 **Requirements:** Flutter 3.50+ (Dart 3.14+). For Android on Windows, the
-libsodium build also needs Git Bash and GNU make on `PATH` — see
+libsodium build also needs Git Bash and GNU make on `PATH` - see
 [docs/release.md](docs/release.md).
 
 ```bash

@@ -18,6 +18,10 @@ abstract final class AppRoutes {
   static const backup = '/backup';
   static const changePassword = '/settings/password';
   static const newRecoveryKit = '/settings/recovery-kit';
+  static const categories = '/settings/categories';
+  static const newCategory = '/settings/categories/new';
+  static String editCategory(String categoryId) =>
+      '/settings/categories/edit/$categoryId';
   static const addItemPath = '/items/add';
 
   static String category(String categoryId) => '/category/$categoryId';

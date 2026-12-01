@@ -115,4 +115,28 @@ abstract interface class ItemRepository {
 abstract interface class TemplateRepository {
   Future<List<ItemTemplate>> getAll();
   Future<ItemTemplate?> getById(String id);
+
+  /// Adds a custom template (`isBuiltIn` must be false), after every
+  /// existing one.
+  Future<ItemTemplate> create(ItemTemplate template);
+
+  /// Saves a custom template's name, icon and fields. Built-ins can't be
+  /// changed (they are re-seeded on every open).
+  Future<ItemTemplate> update(ItemTemplate template);
+
+  /// Items using the template, including trashed ones.
+  Future<int> itemCount(String templateId);
+
+  /// Removes a custom template. Throws [TemplateInUseException] while any
+  /// item (even a trashed one) uses it.
+  Future<void> delete(String templateId);
+}
+
+/// A template can't be deleted while items use it.
+class TemplateInUseException implements Exception {
+  const TemplateInUseException(this.itemCount);
+  final int itemCount;
+
+  @override
+  String toString() => 'TemplateInUseException($itemCount items)';
 }

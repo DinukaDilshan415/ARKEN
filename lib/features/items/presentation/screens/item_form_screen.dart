@@ -12,6 +12,7 @@ import 'package:arken/core/widgets/toasts.dart';
 import 'package:arken/features/items/data/attachment_picker.dart';
 import 'package:arken/features/items/domain/attachment.dart';
 import 'package:arken/features/items/domain/item_repository.dart';
+import 'package:arken/features/items/domain/item_category.dart';
 import 'package:arken/features/items/domain/item_template.dart';
 import 'package:arken/features/items/domain/vault_item.dart';
 import 'package:arken/features/items/presentation/controllers/attachments_controller.dart';
@@ -251,6 +252,7 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     _initialize(templates, items);
+    final catalog = ref.watch(categoryCatalogProvider);
     final template = templates.where((t) => t.id == _templateId).firstOrNull;
     if (template == null) {
       return const Scaffold(
@@ -298,7 +300,15 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
                   chooser: widget.isEditing
                       ? null
                       : _TemplateGrid(
-                          templates: templates,
+                          // Hidden categories' templates aren't offered.
+                          templates: [
+                            for (final t in templates)
+                              if (t.id == template.id ||
+                                  !catalog.isHidden(
+                                    categoryIdForTemplate(t.id),
+                                  ))
+                                t,
+                          ],
                           selectedId: template.id,
                           onSelected: (id) => setState(() => _templateId = id),
                         ),
@@ -315,6 +325,7 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
     // user started from (it doesn't jump when switching template chips).
     final original = _original;
     final category = listCategoryFor(
+      catalog,
       widget.inCategory,
       original?.templateId ?? widget.initialTemplateId ?? template.id,
     );

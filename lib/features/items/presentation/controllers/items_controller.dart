@@ -4,11 +4,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:arken/features/items/data/item_providers.dart';
 import 'package:arken/features/items/domain/attachment.dart';
+import 'package:arken/features/items/domain/item_category.dart';
 import 'package:arken/features/items/domain/item_history.dart';
 import 'package:arken/features/items/domain/item_repository.dart';
 import 'package:arken/features/items/domain/item_template.dart';
 import 'package:arken/features/items/domain/vault_item.dart';
 import 'package:arken/features/items/domain/vault_overview.dart';
+import 'package:arken/features/settings/presentation/controllers/settings_controller.dart';
 
 /// Clock for anything date-relative (greetings, expiry). Overridable in tests.
 final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
@@ -24,6 +26,16 @@ final templateMapProvider = FutureProvider<Map<String, ItemTemplate>>((
 ) async {
   final templates = await ref.watch(templatesProvider.future);
   return {for (final t in templates) t.id: t};
+});
+
+/// Built-in and custom categories, with the user's hidden ones marked.
+/// Built-ins only until the templates have loaded.
+final categoryCatalogProvider = Provider<CategoryCatalog>((ref) {
+  final templates = ref.watch(templatesProvider).value ?? const [];
+  final hidden = ref.watch(
+    settingsControllerProvider.select((s) => s.hiddenCategories),
+  );
+  return CategoryCatalog(templates: templates, hidden: hidden);
 });
 
 /// Dashboard numbers derived from the decrypted items.

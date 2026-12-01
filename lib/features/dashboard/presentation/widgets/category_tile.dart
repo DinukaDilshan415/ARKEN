@@ -42,7 +42,11 @@ class CategoryTile extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
             child: Row(
               children: [
-                CategoryBadge(categoryId: category.id, gold: gold, size: 44),
+                CategoryBadge(
+                  icon: categoryIcon(category),
+                  gold: gold,
+                  size: 44,
+                ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -81,16 +85,75 @@ class CategoryTile extends StatelessWidget {
   }
 }
 
+/// Last dashboard tile: opens the custom category editor.
+class NewCategoryTile extends StatelessWidget {
+  const NewCategoryTile({super.key, required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Semantics(
+      button: true,
+      label: 'New category',
+      excludeSemantics: true,
+      child: Material(
+        color: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: context.shapes.card,
+          side: BorderSide(color: c.outline),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: c.outlineVariant),
+                  ),
+                  child: Icon(Icons.add_rounded, color: c.secondary),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'New category',
+                      maxLines: 1,
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: c.secondary,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Round tinted badge with a category's icon.
 class CategoryBadge extends StatelessWidget {
   const CategoryBadge({
     super.key,
-    required this.categoryId,
+    required this.icon,
     this.gold = false,
     this.size = 48,
   });
 
-  final String categoryId;
+  final IconData icon;
   final bool gold;
   final double size;
 
@@ -105,11 +168,7 @@ class CategoryBadge extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(color: background, shape: BoxShape.circle),
-      child: Icon(
-        categoryTileIcon(categoryId),
-        size: size * 0.5,
-        color: foreground,
-      ),
+      child: Icon(icon, size: size * 0.5, color: foreground),
     );
   }
 }

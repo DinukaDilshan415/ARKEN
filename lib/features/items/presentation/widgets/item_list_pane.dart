@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:arken/core/router/app_routes.dart';
 import 'package:arken/core/router/navigation.dart';
 import 'package:arken/core/widgets/hero_segmented.dart';
 import 'package:arken/core/widgets/page_header.dart';
@@ -181,6 +183,17 @@ class _ItemListPaneState extends ConsumerState<ItemListPane> {
                               ?.copyWith(fontWeight: FontWeight.w800),
                     ),
                   ),
+                  if (category.isCustom) ...[
+                    SquareIconButton(
+                      icon: Icons.edit_outlined,
+                      size: 40,
+                      background: Colors.transparent,
+                      tooltip: 'Edit category',
+                      onPressed: () =>
+                          context.push(AppRoutes.editCategory(category.id)),
+                    ),
+                    const SizedBox(width: 2),
+                  ],
                   SquareIconButton(
                     icon: Icons.swap_vert_rounded,
                     size: 40,

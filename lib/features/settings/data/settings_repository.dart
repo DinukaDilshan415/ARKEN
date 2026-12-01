@@ -11,6 +11,7 @@ class SettingsRepository {
   static const _autoLockKey = 'auto_lock_delay';
   static const _lockOnBackgroundKey = 'lock_on_background';
   static const _lastBackupKey = 'last_backup_at';
+  static const _hiddenCategoriesKey = 'hidden_categories';
 
   Future<AppSettings> load() async {
     final rows = await _db.select(_db.settingsTable).get();
@@ -19,6 +20,10 @@ class SettingsRepository {
       autoLockDelay: AutoLockDelay.parse(map[_autoLockKey]),
       lockOnBackground: map[_lockOnBackgroundKey] != 'false', // default true
       lastBackupAt: DateTime.tryParse(map[_lastBackupKey] ?? ''),
+      hiddenCategories: {
+        for (final id in (map[_hiddenCategoriesKey] ?? '').split(','))
+          if (id.isNotEmpty) id,
+      },
     );
   }
 
@@ -37,6 +42,11 @@ class SettingsRepository {
           key: _lastBackupKey,
           value: at.toUtc().toIso8601String(),
         ),
+      // Ids are built-in names or hex template ids: never contain commas.
+      SettingsTableCompanion.insert(
+        key: _hiddenCategoriesKey,
+        value: (settings.hiddenCategories.toList()..sort()).join(','),
+      ),
     ]);
   });
 }

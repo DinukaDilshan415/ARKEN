@@ -51,7 +51,11 @@ class ItemDetailScreen extends ConsumerWidget {
     );
     if (!wide) return detail;
     return VaultWorkspace(
-      category: listCategoryFor(inCategory, item.templateId),
+      category: listCategoryFor(
+        ref.watch(categoryCatalogProvider),
+        inCategory,
+        item.templateId,
+      ),
       selectedItemId: item.id,
       detail: detail,
     );
@@ -123,8 +127,11 @@ class _Detail extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final category = ItemCategories.forTemplate(item.templateId);
-    final subtitle = [?template?.name, ?category?.name].join(' · ');
+    final category = ref
+        .watch(categoryCatalogProvider)
+        .forTemplate(item.templateId);
+    // A custom category and its template share the name: show it once.
+    final subtitle = {?template?.name, ?category?.name}.join(' · ');
     final fields = [
       for (final f in template?.fields ?? const <TemplateField>[])
         if ((item.content.fields[f.key] ?? '').isNotEmpty)

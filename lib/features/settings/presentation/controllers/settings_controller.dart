@@ -27,6 +27,13 @@ class SettingsController extends Notifier<AppSettings> {
   Future<void> setLockOnBackground({required bool enabled}) =>
       _save(state.copyWith(lockOnBackground: enabled));
 
+  /// Shows or hides a category on the dashboard and in the sidebar.
+  Future<void> setCategoryHidden(String categoryId, {required bool hidden}) {
+    final next = {...state.hiddenCategories};
+    hidden ? next.add(categoryId) : next.remove(categoryId);
+    return _save(state.copyWith(hiddenCategories: next));
+  }
+
   Future<void> recordBackup(DateTime at) =>
       _save(state.copyWith(lastBackupAt: at));
 

@@ -11,15 +11,19 @@ shipped) to decode crash stack traces with `flutter symbolize`.
 
 ### One-time setup
 
-1. **GNU make** (libsodium's build hook needs it to cross-compile for
-   Android on Windows). No install is needed: the Android NDK ships one.
-   Put it on `PATH` in the shell you build from (adjust the SDK path and NDK
-   version):
+1. **GNU make and Git Bash** (libsodium's build hook needs both to
+   cross-compile for Android on Windows). No install is needed: the Android
+   NDK ships `make`, and Git for Windows ships `bash.exe`, but neither is on
+   `PATH` by default (PowerShell only finds the WSL `bash`, which the hook
+   rejects with "No usable bash.exe found"). Add them in the shell you build
+   from (adjust the SDK path and NDK version):
 
    ```powershell
-   $env:Path = "E:\SOFTWEAR\Android_SDK\ndk\28.2.13676358\prebuilt\windows-x86_64\bin;$env:Path"
+   $env:Path = "C:\Program Files\Git\bin;C:\Program Files\Git\usr\bin;E:\SOFTWEAR\Android_SDK\ndk\28.2.13676358\prebuilt\windows-x86_64\bin;$env:Path"
    flutter build apk --release
    ```
+
+   This only lasts for that PowerShell window; run it again in a new one.
 
    Or install it permanently from an *administrator* PowerShell:
    `choco install make`. The first build compiles libsodium for every ABI
@@ -73,6 +77,26 @@ Check the signature:
 & "$env:LOCALAPPDATA\Android\Sdk\build-tools\<version>\apksigner.bat" verify --print-certs `
   build\app\outputs\flutter-apk\app-release.apk
 ```
+
+### Screenshot build (store / publication images only)
+
+Android blocks screenshots and screen recording in ARKEN (`FLAG_SECURE`).
+To capture marketing images, build with the switch below. **Never publish
+or hand out this build**, and use a demo vault with made-up data.
+
+```powershell
+# Git Bash + NDK make on PATH first (see "One-time setup" above).
+$env:Path = "C:\Program Files\Git\bin;C:\Program Files\Git\usr\bin;E:\SOFTWEAR\Android_SDK\ndk\28.2.13676358\prebuilt\windows-x86_64\bin;$env:Path"
+$env:ARKEN_ALLOW_SCREENSHOTS = "true"
+flutter build apk --release      # or: flutter run --release
+Copy-Item build\app\outputs\flutter-apk\app-release.apk build\app\outputs\flutter-apk\arken-screenshots.apk
+Remove-Item Env:ARKEN_ALLOW_SCREENSHOTS
+```
+
+The build log prints `WARNING: ARKEN_ALLOW_SCREENSHOTS=true` when it is on.
+Without the variable (every normal build) screen privacy is on. To confirm,
+`build\app\generated\source\buildConfig\release\com\arkenvault\arken\BuildConfig.java`
+shows `ALLOW_SCREENSHOTS = false`.
 
 ## Windows – installer (`ARKEN-Setup-<version>.exe`)
 
